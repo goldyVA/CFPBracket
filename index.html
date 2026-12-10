@@ -1,74 +1,411 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CFP Bracket Challenge — Coming Soon</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CFP Bracket Challenge</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>" />
+  <meta property="og:title" content="CFP Bracket Challenge" />
+  <meta property="og:description" content="Fill out the 12-team College Football Playoff bracket and beat the group." />
+  <meta property="og:url" content="https://cfp.goldypickem.com/" />
+  <meta property="og:type" content="website" />
+  <meta name="apple-mobile-web-app-title" content="CFP Bracket" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+
   <style>
-    :root {
-      --cream: #F7F5F0; --cream-dark: #EDEAE2;
-      --ink: #1A1A1A; --ink-light: #555550; --ink-faint: #999990;
-      --navy: #1B3A5C; --red: #C0392B; --green: #27AE60; --gold: #E8A838;
+    html, body { height: 100%; }
+
+    /* ── Sign-in layout ─────────────────────── */
+    .page { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+
+    .hero {
+      background: var(--navy);
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 60px 56px; position: relative; overflow: hidden;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'DM Sans', sans-serif;
-      background: var(--cream);
-      color: var(--ink);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
+    .hero::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 110%, rgba(232,168,56,.22) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 80% at 90% -10%, rgba(192,57,43,.14) 0%, transparent 55%);
     }
-    .card {
-      background: #fff;
-      border-radius: 12px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-      max-width: 440px;
-      width: 100%;
-      padding: 40px 28px;
-      text-align: center;
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+      border-radius: 100px; padding: 6px 14px; font-size: 12px; font-weight: 500;
+      color: rgba(255,255,255,.75); letter-spacing: .04em; text-transform: uppercase;
+      width: fit-content; margin-bottom: 36px; position: relative;
     }
-    .badge {
-      display: inline-block;
-      background: var(--gold);
-      color: var(--ink);
-      font-weight: 700;
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      padding: 6px 14px;
-      border-radius: 999px;
-      margin-bottom: 18px;
-    }
-    h1 {
-      font-family: 'DM Serif Display', serif;
-      font-weight: 400;
-      color: var(--navy);
-      font-size: 34px;
-      line-height: 1.15;
-      margin-bottom: 14px;
-    }
-    p { color: var(--ink-light); line-height: 1.55; font-size: 16px; }
-    .date {
-      margin-top: 22px;
-      padding-top: 18px;
-      border-top: 1px solid var(--cream-dark);
-      color: var(--ink-faint);
-      font-size: 14px;
+    .hero-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+    .hero h1 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: clamp(38px, 4vw, 56px); line-height: 1.08; color: var(--white); margin-bottom: 20px; position: relative; }
+    .hero h1 em { font-style: italic; color: var(--accent); }
+    .hero p { font-size: 16px; line-height: 1.65; color: rgba(255,255,255,.65); max-width: 400px; margin-bottom: 44px; position: relative; }
+    .hero-stats { display: flex; gap: 32px; position: relative; }
+    .hero-stat { display: flex; flex-direction: column; gap: 4px; }
+    .hero-stat-num { font-family: 'DM Serif Display', serif; font-size: 28px; color: var(--white); }
+    .hero-stat-label { font-size: 12px; color: rgba(255,255,255,.5); text-transform: uppercase; letter-spacing: .05em; }
+
+    .auth-panel { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 60px 48px; }
+    .auth-box { width: 100%; max-width: 400px; }
+    .auth-logo { display: flex; align-items: center; gap: 10px; margin-bottom: 36px; }
+    .auth-logo-icon { width: 36px; height: 36px; background: var(--navy); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .auth-logo-text { font-weight: 600; font-size: 15px; }
+
+    .auth-tabs { display: flex; background: var(--cream-dark); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 28px; gap: 4px; }
+    .auth-tab { flex: 1; padding: 9px 0; border: none; background: transparent; border-radius: 6px; font-family: inherit; font-size: 14px; font-weight: 500; color: var(--ink-faint); cursor: pointer; transition: all .18s; }
+    .auth-tab.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow-sm); }
+
+    .auth-form { display: flex; flex-direction: column; gap: 16px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 13px; font-weight: 500; color: var(--ink-light); }
+    .field input { width: 100%; padding: 11px 14px; border: 1.5px solid var(--cream-dark); border-radius: var(--radius-sm); background: var(--white); font-family: inherit; font-size: 16px; color: var(--ink); outline: none; transition: border-color .15s, box-shadow .15s; }
+    .field input:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(27,58,92,.10); }
+    .field input::placeholder { color: var(--ink-faint); }
+    .pin-hint { font-size: 12px; color: var(--ink-faint); }
+
+    .btn-primary { width: 100%; padding: 13px; background: var(--navy); color: var(--white); border: none; border-radius: var(--radius-sm); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s, transform .1s; margin-top: 4px; }
+    .btn-primary:hover { background: var(--navy-dark); }
+    .btn-primary:active { transform: scale(.98); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    .btn-google { width: 100%; padding: 13px; background: var(--white); color: var(--ink); border: 1.5px solid var(--cream-dark); border-radius: var(--radius-sm); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: border-color .15s, box-shadow .15s; }
+    .btn-google:hover { border-color: #4285F4; box-shadow: var(--shadow-sm); }
+    .btn-google:disabled { opacity: .5; cursor: not-allowed; }
+
+    .auth-divider { display: flex; align-items: center; gap: 12px; margin: 2px 0; color: var(--ink-faint); font-size: 12px; }
+    .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--cream-dark); }
+    .auth-footer { margin-top: 26px; text-align: center; font-size: 13px; color: var(--ink-faint); }
+
+    /* ── Welcome screen ─────────────────────── */
+    .welcome { display: none; min-height: 100vh; flex-direction: column; align-items: center; padding: 100px 20px 40px; text-align: center; }
+    .welcome-icon { font-size: 52px; margin-bottom: 14px; }
+    .welcome h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 32px; color: var(--navy); margin-bottom: 10px; }
+    .welcome > p { font-size: 16px; color: var(--ink-light); max-width: 460px; line-height: 1.6; margin-bottom: 18px; }
+    .lock-banner { display: inline-flex; align-items: center; gap: 8px; background: #FEF9EE; border: 1.5px solid #F5DFA0; color: #7A5A10; border-radius: 100px; padding: 8px 16px; font-size: 14px; font-weight: 600; margin-bottom: 28px; }
+    .lock-banner.locked { background: var(--cream-dark); border-color: var(--cream-dark); color: var(--ink-light); }
+    .welcome-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; max-width: 760px; width: 100%; }
+    .welcome-card { background: var(--white); border: 1.5px solid var(--cream-dark); border-radius: var(--radius); padding: 22px 16px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .welcome-card:hover { border-color: var(--navy); box-shadow: var(--shadow-md); transform: translateY(-2px); }
+    .welcome-card-icon  { font-size: 28px; }
+    .welcome-card-label { font-size: 15px; font-weight: 600; color: var(--ink); }
+    .welcome-card-desc  { font-size: 12.5px; color: var(--ink-faint); line-height: 1.4; }
+
+    .rules-card { max-width: 760px; width: 100%; margin-top: 28px; text-align: left; }
+    .rules-card h3 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 20px; color: var(--navy); margin-bottom: 10px; }
+    .rules-card ul { padding-left: 18px; color: var(--ink-light); font-size: 14px; line-height: 1.6; }
+    .rules-card li { margin-bottom: 4px; }
+    .points-table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 14px; }
+    .points-table td { padding: 7px 0; border-bottom: 1px solid var(--cream-dark); }
+    .points-table td:last-child { text-align: right; font-weight: 700; color: var(--navy); }
+
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+
+    @media (max-width: 768px) {
+      .page { grid-template-columns: 1fr; }
+      .hero { padding: 36px 24px 32px; }
+      .hero-badge { margin-bottom: 20px; }
+      .hero h1 { font-size: 32px; }
+      .hero p { display: none; }
+      .hero-stats { gap: 22px; }
+      .auth-panel { padding: 32px 20px; justify-content: flex-start; }
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <span class="badge">Coming soon</span>
-    <h1>CFP Bracket Challenge</h1>
-    <p>Fill out your 12-team College Football Playoff bracket and compete with the group.</p>
-    <p class="date">Brackets open this weekend and lock at the first kickoff on Friday, Dec 18.</p>
+
+<nav id="mainNav" style="display:none"></nav>
+
+<div id="loadingOverlay" style="position:fixed;inset:0;background:var(--navy);display:flex;align-items:center;justify-content:center;z-index:999">
+  <div style="text-align:center">
+    <div style="font-size:48px;animation:bounce 1s ease-in-out infinite">🏈</div>
+    <div style="font-size:14px;color:rgba(255,255,255,.55);margin-top:12px">Loading…</div>
   </div>
+</div>
+<script>
+  if (localStorage.getItem('cfp_authed') === '1') document.getElementById('loadingOverlay').style.display = 'none';
+</script>
+
+<!-- ── Sign in / sign up ── -->
+<div class="page" id="authPage" style="display:none">
+  <div class="hero">
+    <div class="hero-badge"><span class="dot"></span>2026–27 College Football Playoff</div>
+    <h1>Fill out the<br/><em>bracket,</em><br/>beat the group.</h1>
+    <p>Pick every game of the 12-team playoff before the first kickoff, then pick each round as it happens for the tiebreaker and a bonus prize.</p>
+    <div class="hero-stats">
+      <div class="hero-stat"><span class="hero-stat-num">12</span><span class="hero-stat-label">Teams</span></div>
+      <div class="hero-stat"><span class="hero-stat-num">11</span><span class="hero-stat-label">Games</span></div>
+      <div class="hero-stat"><span class="hero-stat-num">15</span><span class="hero-stat-label">Max points</span></div>
+    </div>
+  </div>
+
+  <div class="auth-panel">
+    <div class="auth-box">
+      <div class="auth-logo">
+        <div class="auth-logo-icon">🏆</div>
+        <span class="auth-logo-text">CFP Bracket Challenge</span>
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabSignIn" type="button">Sign In</button>
+        <button class="auth-tab"        id="tabSignUp" type="button">Sign Up</button>
+      </div>
+
+      <form class="auth-form" id="signInForm">
+        <div class="field"><label for="siEmail">Email</label><input type="email" id="siEmail" placeholder="you@example.com" required autocomplete="email" /></div>
+        <div class="field"><label for="siPin">PIN</label><input type="password" id="siPin" placeholder="6–8 digit PIN" required inputmode="numeric" minlength="6" maxlength="8" autocomplete="current-password" /></div>
+        <div style="text-align:right;margin-top:-8px"><a href="#" id="forgotPinLink" style="font-size:12px;color:var(--ink-faint);text-decoration:none">Forgot PIN?</a></div>
+        <div class="msg" id="siMsg"></div>
+        <button type="submit" class="btn-primary" id="siBtn">Sign In</button>
+        <div class="auth-divider">or</div>
+        <button type="button" class="btn-google js-google"><svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z"/></svg>Continue with Google</button>
+      </form>
+
+      <form class="auth-form" id="signUpForm" style="display:none">
+        <div class="field"><label for="suName">Display Name</label><input type="text" id="suName" placeholder="Your name" required maxlength="40" autocomplete="name" /></div>
+        <div class="field"><label for="suEmail">Email</label><input type="email" id="suEmail" placeholder="you@example.com" required autocomplete="email" /></div>
+        <div class="field"><label for="suPin">Create PIN</label><input type="password" id="suPin" placeholder="6–8 digits" required inputmode="numeric" minlength="6" maxlength="8" autocomplete="new-password" /><span class="pin-hint">Numbers only, 6–8 digits</span></div>
+        <div class="field"><label for="suPin2">Confirm PIN</label><input type="password" id="suPin2" placeholder="Re-enter PIN" required inputmode="numeric" minlength="6" maxlength="8" autocomplete="new-password" /></div>
+        <div class="msg" id="suMsg"></div>
+        <button type="submit" class="btn-primary" id="suBtn">Create Account</button>
+        <div class="auth-divider">or</div>
+        <button type="button" class="btn-google js-google"><svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z"/></svg>Sign up with Google</button>
+      </form>
+
+      <div class="auth-footer">Anyone with the link can join. Play fair and have fun 🏈</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Signed-in welcome ── -->
+<div class="welcome" id="welcomeScreen">
+  <div class="welcome-icon">🏆</div>
+  <h2 id="welcomeHeading">Welcome!</h2>
+  <p id="welcomeText">You're in. Fill out your whole bracket before the first kickoff — it locks automatically.</p>
+  <div class="lock-banner" id="lockBanner" style="display:none"></div>
+
+  <div class="welcome-cards" id="welcomeCards">
+    <a href="bracket.html" class="welcome-card">
+      <span class="welcome-card-icon">🏈</span>
+      <span class="welcome-card-label">My Bracket</span>
+      <span class="welcome-card-desc">Pick all 11 games before the first kickoff</span>
+    </a>
+    <a href="rounds.html" class="welcome-card">
+      <span class="welcome-card-icon">🎯</span>
+      <span class="welcome-card-label">Round Picks</span>
+      <span class="welcome-card-desc">Pick each game once the matchups are set</span>
+    </a>
+    <a href="leaderboard.html" class="welcome-card">
+      <span class="welcome-card-icon">🏆</span>
+      <span class="welcome-card-label">Leaderboard</span>
+      <span class="welcome-card-desc">Bracket standings and the round-picks prize</span>
+    </a>
+  </div>
+
+  <div class="card card-pad rules-card">
+    <h3>How it works</h3>
+    <table class="points-table">
+      <tr><td>First round (4 games)</td><td>1 pt each</td></tr>
+      <tr><td>Quarterfinals (4 games)</td><td>1 pt each</td></tr>
+      <tr><td>Semifinals (2 games)</td><td>2 pts each</td></tr>
+      <tr><td>National Championship</td><td>3 pts</td></tr>
+    </table>
+    <ul>
+      <li><strong>Your bracket</strong> (max 15 points) locks at the first kickoff. Nobody can see anyone else's bracket until then.</li>
+      <li><strong>Round picks are required:</strong> before each game, pick the winner of the real matchup. A missed game counts as 0.</li>
+      <li><strong>Bracket ties</strong> are broken by most correct round picks, then by the closest guess of the championship game's total points.</li>
+      <li><strong>Bonus prize:</strong> most correct round picks out of all 11 games.</li>
+    </ul>
+  </div>
+</div>
+
+<script type="module">
+  import { auth, db, isAdminUser, initNav, esc, formatET } from './app.js';
+  import { signInWithEmailAndPassword, createUserWithEmailAndPassword,
+           sendPasswordResetEmail, onAuthStateChanged,
+           GoogleAuthProvider, signInWithPopup }
+    from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js';
+  import { ref, get, set } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
+
+  const $ = id => document.getElementById(id);
+  function showMsg(id, text, type) { const el = $(id); el.textContent = text; el.className = `msg ${type} show`; }
+  function setLoading(btnId, loading, label) { const b = $(btnId); b.disabled = loading; b.textContent = loading ? 'Please wait…' : label; }
+
+  // Display name typed on the Sign Up form, used when the member record is created
+  let pendingName = null;
+
+  // ── Tabs ─────────────────────────────────────────────────────────────
+  function switchTab(tab) {
+    const signIn = tab === 'signin';
+    $('signInForm').style.display = signIn ? 'flex' : 'none';
+    $('signUpForm').style.display = signIn ? 'none' : 'flex';
+    $('tabSignIn').classList.toggle('active', signIn);
+    $('tabSignUp').classList.toggle('active', !signIn);
+  }
+  $('tabSignIn').addEventListener('click', () => switchTab('signin'));
+  $('tabSignUp').addEventListener('click', () => switchTab('signup'));
+
+  // ── Forgot PIN ───────────────────────────────────────────────────────
+  $('forgotPinLink').addEventListener('click', async e => {
+    e.preventDefault();
+    const email = $('siEmail').value.trim();
+    if (!email) { showMsg('siMsg', 'Type your email above first, then tap Forgot PIN.', 'error'); return; }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      showMsg('siMsg', `If an account exists for ${email}, a reset email is on its way. Check your inbox (and spam).`, 'info');
+    } catch (err) {
+      showMsg('siMsg', err.code === 'auth/invalid-email' ? 'That email address looks wrong.' : 'Could not send the reset email. Try again.', 'error');
+    }
+  });
+
+  // ── Sign in ──────────────────────────────────────────────────────────
+  $('signInForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const email = $('siEmail').value.trim();
+    const pin   = $('siPin').value.trim();
+    if (!/^\d{6,8}$/.test(pin)) { showMsg('siMsg', 'PIN must be 6–8 digits.', 'error'); return; }
+    setLoading('siBtn', true, 'Sign In');
+    try {
+      await signInWithEmailAndPassword(auth, email, pin);
+    } catch (err) {
+      const msgs = {
+        'auth/invalid-credential': 'Incorrect email or PIN. New here? Tap Sign Up.',
+        'auth/user-not-found':     'No account with that email. Tap Sign Up.',
+        'auth/wrong-password':     'Incorrect PIN.',
+        'auth/invalid-email':      'That email address looks wrong.',
+        'auth/too-many-requests':  'Too many attempts. Wait a few minutes and try again.',
+      };
+      showMsg('siMsg', msgs[err.code] || 'Sign in failed. Please try again.', 'error');
+      setLoading('siBtn', false, 'Sign In');
+    }
+  });
+
+  // ── Sign up ──────────────────────────────────────────────────────────
+  $('signUpForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name  = $('suName').value.trim();
+    const email = $('suEmail').value.trim();
+    const pin   = $('suPin').value.trim();
+    const pin2  = $('suPin2').value.trim();
+    if (!name)                  { showMsg('suMsg', 'Please enter your name.', 'error'); return; }
+    if (!/^\d{6,8}$/.test(pin)) { showMsg('suMsg', 'PIN must be 6–8 digits (numbers only).', 'error'); return; }
+    if (pin !== pin2)           { showMsg('suMsg', 'PINs do not match.', 'error'); return; }
+    setLoading('suBtn', true, 'Create Account');
+    pendingName = name.slice(0, 40);
+    try {
+      // Creating the account signs them in; the member record is written
+      // in onAuthStateChanged below (once signed in, so the rules allow it).
+      await createUserWithEmailAndPassword(auth, email, pin);
+    } catch (err) {
+      pendingName = null;
+      const msgs = {
+        'auth/email-already-in-use': 'That email already has an account — use Sign In (or Forgot PIN).',
+        'auth/invalid-email':        'That email address looks wrong.',
+        'auth/weak-password':        'PIN too short (minimum 6 digits).',
+      };
+      showMsg('suMsg', msgs[err.code] || 'Sign up failed. Please try again.', 'error');
+      setLoading('suBtn', false, 'Create Account');
+    }
+  });
+
+  // ── Google ───────────────────────────────────────────────────────────
+  document.querySelectorAll('.js-google').forEach(btn => btn.addEventListener('click', async () => {
+    const onSignUp = $('signUpForm').style.display !== 'none';
+    const msgId = onSignUp ? 'suMsg' : 'siMsg';
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch (err) {
+      if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
+      const msgs = {
+        'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
+        'auth/account-exists-with-different-credential': 'That email already has a PIN account — sign in with your email and PIN instead.',
+      };
+      showMsg(msgId, msgs[err.code] || 'Google sign-in failed. Please try again.', 'error');
+      console.error('Google sign-in error:', err);
+    }
+  }));
+
+  // ── Make sure a signed-in user has a member record ───────────────────
+  async function ensureMember(user) {
+    const mRef = ref(db, `members/${user.uid}`);
+    const snap = await get(mRef);
+    if (snap.exists()) return snap.val();
+
+    const fallback = (user.displayName || (user.email || 'Player').split('@')[0]).slice(0, 40);
+    const member = {
+      displayName:  (pendingName || fallback) || 'Player',
+      joinedAt:     Date.now(),
+      authProvider: user.providerData?.[0]?.providerId === 'google.com' ? 'google' : 'password',
+    };
+    await set(mRef, member);
+    await set(ref(db, `private/${user.uid}`), { email: user.email || '' });
+    pendingName = null;
+    return member;
+  }
+
+  // ── Auth state ───────────────────────────────────────────────────────
+  let authResolved = false;
+  const authTimeout = setTimeout(() => {
+    if (!authResolved) { $('loadingOverlay').style.display = 'none'; $('authPage').style.display = ''; }
+  }, 15000);
+
+  onAuthStateChanged(auth, async user => {
+    authResolved = true;
+    clearTimeout(authTimeout);
+
+    if (!user) {
+      localStorage.removeItem('cfp_authed');
+      $('mainNav').style.display = 'none';
+      $('welcomeScreen').style.display = 'none';
+      $('authPage').style.display = '';
+      $('loadingOverlay').style.display = 'none';
+      return;
+    }
+
+    try {
+      const member  = await ensureMember(user);
+      const isAdmin = isAdminUser(user);
+
+      localStorage.setItem('cfp_authed', '1');
+      $('authPage').style.display = 'none';
+      $('loadingOverlay').style.display = 'none';
+      $('mainNav').style.display = '';
+      initNav({ activePage: 'index.html', isAdmin, userName: member.displayName || user.email });
+
+      if (isAdmin) {
+        $('welcomeCards').insertAdjacentHTML('beforeend', `
+          <a href="admin.html" class="welcome-card">
+            <span class="welcome-card-icon">⚙️</span>
+            <span class="welcome-card-label">Admin</span>
+            <span class="welcome-card-desc">Teams, lock time, results, members</span>
+          </a>`);
+      }
+
+      const first = (member.displayName || '').split(' ')[0] || 'friend';
+      $('welcomeHeading').textContent = `Welcome, ${first}!`;
+
+      // Lock time banner
+      const lockSnap = await get(ref(db, 'settings/lockTime'));
+      const lockTime = lockSnap.exists() ? lockSnap.val() : null;
+      const banner = $('lockBanner');
+      if (lockTime) {
+        const locked = Date.now() >= lockTime;
+        banner.className = `lock-banner${locked ? ' locked' : ''}`;
+        banner.textContent = locked ? `🔒 Brackets locked ${formatET(lockTime)}` : `⏰ Brackets lock ${formatET(lockTime)}`;
+        banner.style.display = '';
+      }
+
+      $('welcomeScreen').style.display = 'flex';
+    } catch (err) {
+      console.error('Sign-in setup failed:', err);
+      $('loadingOverlay').style.display = 'none';
+      $('authPage').style.display = '';
+      showMsg('siMsg', 'Signed in, but could not load your account. Refresh the page and try again.', 'error');
+    }
+  });
+</script>
 </body>
 </html>

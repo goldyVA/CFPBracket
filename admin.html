@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin · CFP Bracket</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
+    .settings-row:last-child { border-bottom: none; }
+    .settings-label { font-size: 14px; font-weight: 600; }
+    .settings-sub   { font-size: 12.5px; color: var(--ink-faint); margin-top: 3px; line-height: 1.45; max-width: 460px; }
+    .settings-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .member-row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
+    .member-row:last-child { border-bottom: none; }
+    .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--navy); color: var(--white); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; }
+    .avatar.admin { background: var(--accent); color: var(--ink); }
+    .member-info { flex: 1; min-width: 160px; }
+    .member-name  { font-size: 15px; font-weight: 600; }
+    .member-email { font-size: 12px; color: var(--ink-faint); margin-top: 2px; word-break: break-all; }
+    .member-meta  { font-size: 12px; color: var(--ink-faint); }
+    .row-actions  { display: flex; gap: 6px; }
+    .count-chip { font-size: 13px; color: var(--ink-faint); }
+
+    @media (max-width: 600px) {
+      .member-row { align-items: flex-start; }
+      .row-actions { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<nav id="mainNav"></nav>
+
+<div class="page-body">
+  <div class="page-header">
+    <h1>Admin</h1>
+    <p>Lock time and members. Teams, results and the data viewer come next.</p>
+  </div>
+
+  <!-- ── Settings ── -->
+  <div class="section">
+    <div class="section-header"><span class="section-title">Bracket Lock</span></div>
+    <div class="card">
+      <div class="settings-row">
+        <div>
+          <div class="settings-label">Lock time (Eastern)</div>
+          <div class="settings-sub">Brackets can be edited until this moment, then they lock and everyone's picks become visible. The database itself enforces this. Until a lock time is saved, nobody can save a bracket.</div>
+          <div class="settings-sub" id="lockStatus" style="font-weight:600;margin-top:8px"></div>
+        </div>
+        <div class="settings-control">
+          <input type="datetime-local" class="input" id="lockInput" />
+          <button class="btn btn-navy" id="saveLockBtn">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Members ── -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">Members <span class="count-chip" id="memberCount"></span></span>
+      <button class="btn btn-ghost btn-sm" id="copyEmailsBtn">📋 Copy emails</button>
+    </div>
+    <div class="card" id="membersList"><div class="state-box"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<script type="module">
+  import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET } from './app.js';
+  import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
+
+  const $ = id => document.getElementById(id);
+  let me = null;
+  let members = [];   // [{uid, displayName, email, joinedAt, bracket}]
+
+  // ── Lock time ────────────────────────────────────────────────────────
+  function renderLockStatus(lockTime) {
+    const el = $('lockStatus');
+    if (!lockTime) { el.innerHTML = '<span style="color:var(--red)">⚠️ No lock time set — brackets can’t be saved yet.</span>'; return; }
+    const locked = Date.now() >= lockTime;
+    el.innerHTML = locked
+      ? `🔒 Locked since ${esc(formatET(lockTime))}`
+      : `<span style="color:var(--green)">🟢 Open — locks ${esc(formatET(lockTime))}</span>`;
+  }
+
+  async function loadLock() {
+    const snap = await get(ref(db, 'settings/lockTime'));
+    const lockTime = snap.exists() ? snap.val() : null;
+    $('lockInput').value = msToEtInput(lockTime);
+    renderLockStatus(lockTime);
+  }
+
+  $('saveLockBtn').addEventListener('click', async () => {
+    const ms = etInputToMs($('lockInput').value);
+    if (!ms) { toast('Pick a date and time first.', 'error'); return; }
+    if (!confirm(`Set the bracket lock to ${formatET(ms)}?`)) return;
+    try {
+      await set(ref(db, 'settings/lockTime'), ms);
+      renderLockStatus(ms);
+      toast(`✅ Brackets lock ${formatET(ms)}`);
+    } catch (e) {
+      console.error(e);
+      toast('Could not save — are you signed in with Google as the admin?', 'error');
+    }
+  });
+
+  // ── Members ──────────────────────────────────────────────────────────
+  function initials(name) {
+    return (name || '?').trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  }
+  function lastName(n) { const p = (n || '').trim().split(/\s+/); return (p[p.length - 1] || '').toLowerCase(); }
+
+  async function loadMembers() {
+    const [mSnap, pSnap, bSnap] = await Promise.all([
+      get(ref(db, 'members')),
+      get(ref(db, 'private')),
+      get(ref(db, 'brackets')),
+    ]);
+    const priv = pSnap.exists() ? pSnap.val() : {};
+    const brk  = bSnap.exists() ? bSnap.val() : {};
+    members = [];
+    if (mSnap.exists()) {
+      mSnap.forEach(c => {
+        members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null });
+      });
+    }
+    members.sort((a, b) => (b.uid === me.uid) - (a.uid === me.uid) || lastName(a.displayName).localeCompare(lastName(b.displayName)));
+    renderMembers();
+  }
+
+  function renderMembers() {
+    $('memberCount').textContent = `(${members.length})`;
+    const list = $('membersList');
+    if (!members.length) { list.innerHTML = '<div class="state-box">No members yet.</div>'; return; }
+
+    list.innerHTML = members.map(m => {
+      const picks = m.bracket?.picks ? Object.keys(m.bracket.picks).length : 0;
+      const hasTb = m.bracket?.tiebreak != null;
+      const status = picks >= 11 && hasTb
+        ? '<span class="pill pill-green">Bracket complete</span>'
+        : picks > 0 ? `<span class="pill pill-gold">${picks}/11 picked${hasTb ? '' : ' · no TB'}</span>`
+        : '<span class="pill pill-grey">No bracket</span>';
+      const isMe = m.uid === me.uid;
+      return `
+        <div class="member-row">
+          <div class="avatar${isMe ? ' admin' : ''}">${esc(initials(m.displayName))}</div>
+          <div class="member-info">
+            <div class="member-name">${esc(m.displayName)}${isMe ? ' <span class="pill pill-navy">Admin</span>' : ''}</div>
+            <div class="member-email">${esc(m.email)}${m.authProvider === 'google' ? ' · Google' : ''}</div>
+          </div>
+          <div class="member-meta">Joined ${m.joinedAt ? new Date(m.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</div>
+          ${status}
+          <div class="row-actions">
+            <button class="btn btn-ghost btn-sm" data-act="rename" data-uid="${m.uid}">Rename</button>
+            ${isMe ? '' : `<button class="btn btn-danger btn-sm" data-act="remove" data-uid="${m.uid}">Remove</button>`}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  $('membersList').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const m = members.find(x => x.uid === btn.dataset.uid);
+    if (!m) return;
+
+    if (btn.dataset.act === 'rename') {
+      const name = prompt('New display name:', m.displayName || '');
+      if (name == null) return;
+      const clean = name.trim().slice(0, 40);
+      if (!clean) { toast('Name can’t be empty.', 'error'); return; }
+      try {
+        await update(ref(db, `members/${m.uid}`), { displayName: clean });
+        m.displayName = clean;
+        renderMembers();
+        toast(`✅ Renamed to ${clean}`);
+      } catch (err) { console.error(err); toast('Rename failed.', 'error'); }
+    }
+
+    if (btn.dataset.act === 'remove') {
+      if (!confirm(`Remove ${m.displayName}?\n\nThis deletes their member record and bracket. (Their round picks stay hidden from the leaderboard because they're no longer a member.) If they sign in again they'll rejoin with an empty bracket.`)) return;
+      try {
+        await Promise.all([
+          remove(ref(db, `members/${m.uid}`)),
+          remove(ref(db, `private/${m.uid}`)),
+          remove(ref(db, `brackets/${m.uid}`)),
+        ]);
+        members = members.filter(x => x.uid !== m.uid);
+        renderMembers();
+        toast(`${m.displayName} removed.`);
+      } catch (err) { console.error(err); toast('Remove failed: ' + err.message, 'error'); }
+    }
+  });
+
+  $('copyEmailsBtn').addEventListener('click', async () => {
+    const emails = members.map(m => m.email).filter(Boolean).join('\r\n');
+    if (!emails) { toast('No emails to copy.', 'error'); return; }
+    try { await navigator.clipboard.writeText(emails); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = emails; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e2) { toast('Could not copy — select manually.', 'error'); }
+      ta.remove();
+    }
+    toast(`Copied ${members.filter(m => m.email).length} emails.`);
+  });
+
+  // ── Start ────────────────────────────────────────────────────────────
+  requireMember(async ({ user, member, isAdmin }) => {
+    me = user;
+    initNav({ activePage: 'admin.html', isAdmin, userName: member.displayName || user.email });
+    try {
+      await Promise.all([loadLock(), loadMembers()]);
+    } catch (e) {
+      console.error(e);
+      $('membersList').innerHTML = `<div class="state-box">Could not load: ${esc(e.message)}<br>Have you published the database rules?</div>`;
+    }
+  }, { adminOnly: true });
+</script>
+</body>
+</html>
