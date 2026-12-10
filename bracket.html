@@ -30,7 +30,8 @@
     .score-chip strong { color: var(--ink); }
 
     /* Tabs */
-    .tabs { display: flex; gap: 4px; background: var(--cream-dark); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 16px; position: sticky; top: 62px; z-index: 50; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .tabs-bar { position: sticky; top: 58px; z-index: 50; background: var(--cream); margin: 0 -20px 16px; padding: 8px 20px 10px; box-shadow: 0 6px 8px -8px rgba(0,0,0,.18); }
+    .tabs { display: flex; gap: 4px; background: var(--cream-dark); border-radius: var(--radius-sm); padding: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
     .tab { flex: 1 0 auto; padding: 8px 12px; border: none; border-radius: 6px; background: transparent; font-family: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-faint); cursor: pointer; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
     .tab.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow-sm); }
@@ -145,7 +146,7 @@
   <div class="score-strip" id="scoreStrip"></div>
   <div class="msg" id="topMsg" style="margin-bottom:14px"></div>
 
-  <div class="tabs" id="tabs"></div>
+  <div class="tabs-bar" id="tabsBar"><div class="tabs" id="tabs"></div></div>
   <div id="tabContent"><div class="state-box"><div class="spinner"></div>Loading bracket…</div></div>
 </div>
 
@@ -219,6 +220,12 @@
   }
 
   // ── Rendering ────────────────────────────────────────────────────────
+  const byKickoff = defs => [...defs].sort((a, b) => (games[a.key]?.startMs || 0) - (games[b.key]?.startMs || 0));
+  // "First Round · Provo, UT" → "Provo, UT";  "Fiesta Bowl" → "Fiesta Bowl"
+  const siteLabel = (key, fallback) => {
+    const b = games[key]?.bowl || fallback || '';
+    return b.startsWith('First Round · ') ? b.slice('First Round · '.length) : b.split(' ·')[0];
+  };
   function teamLine(teamId) {
     const t = byId[teamId];
     return t ? `#${t.seed} ${t.school || t.name}` : 'TBD';
@@ -310,7 +317,7 @@
     const picks = b.picks || {};
     const eliminated = eliminatedTeams(games);
     const disabled = !editable();
-    const defs = GAME_DEFS.filter(d => d.round === roundKey);
+    const defs = byKickoff(GAME_DEFS.filter(d => d.round === roundKey));
     const round = ROUNDS.find(r => r.key === roundKey);
 
     let html = `<div class="round-note">${round.name} · ${round.pts} point${round.pts > 1 ? 's' : ''} per correct pick${editable() ? ' · tap the team you think wins' : ''}</div><div class="games">`;
@@ -320,7 +327,7 @@
       const needs = editable() && homeId && awayId && !picks[def.key];
       html += `
         <div class="matchup${needs ? ' needs' : ''}">
-          <div class="m-head"><span class="m-bowl">${esc((g.bowl || round.name).split(' ·')[0])}</span><span class="m-time">${g.startMs ? esc(formatET(g.startMs)) : ''}</span></div>
+          <div class="m-head"><span class="m-bowl">${esc(siteLabel(def.key, round.name))}</span><span class="m-time">${g.startMs ? esc(formatET(g.startMs)) : ''}</span></div>
           <div class="m-body">
             ${awayId ? teamButton(def.key, awayId, picks[def.key], { disabled, eliminated }) : `<div class="tbd"><span class="dot">?</span>${esc(describeSlot(def.away))}</div>`}
             ${homeId ? teamButton(def.key, homeId, picks[def.key], { disabled, eliminated }) : `<div class="tbd"><span class="dot">?</span>${esc(describeSlot(def.home))}</div>`}
@@ -397,7 +404,7 @@
 
     const winners = actualWinners(games);
     for (const r of ROUNDS) {
-      const defs = GAME_DEFS.filter(d => d.round === r.key);
+      const defs = byKickoff(GAME_DEFS.filter(d => d.round === r.key));
       html += `<div class="sum-round"><h3><span>${r.name}</span><span>${r.pts} pt${r.pts > 1 ? 's' : ''} each</span></h3><div class="card">`;
       for (const def of defs) {
         const pick = picks[def.key];
@@ -406,7 +413,7 @@
         const res = winners[def.key] ? (String(pick) === winners[def.key] ? ' ✅' : ' ❌') : '';
         html += `<div class="sum-row">
           ${pick ? `<img src="${logoUrl(pick)}" alt="" onerror="this.style.visibility='hidden'" /><strong>${esc(teamLine(pick))}${res}</strong>` : '<span class="missing">No pick</span>'}
-          <span class="vs">${opp ? `over ${esc(teamLine(opp))}` : esc((games[def.key]?.bowl || '').split(' ·')[0])}</span>
+          <span class="vs">${opp ? `over ${esc(teamLine(opp))}` : esc(siteLabel(def.key, ''))}</span>
         </div>`;
       }
       html += '</div></div>';
@@ -485,7 +492,7 @@
     }
 
     if (!Object.keys(byId).length) {
-      $('tabs').style.display = 'none';
+      $('tabsBar').style.display = 'none';
       $('tabContent').innerHTML = '<div class="card"><div class="state-box">🏗️ The bracket isn’t set up yet. Check back soon!</div></div>';
       renderStatus();
       return;
