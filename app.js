@@ -106,7 +106,7 @@ export const GAME_KEYS = GAME_DEFS.map(g => g.key);
 export const GAME_BY_KEY = Object.fromEntries(GAME_DEFS.map(g => [g.key, g]));
 
 // Starting values for the admin page (the admin can edit / verify vs ESPN).
-// 2026–27 bracket as announced Dec 6, 2026.
+// 2026–27 bracket as announced Dec 6, 2026 (team IDs + times checked against ESPN Dec 10).
 export const DEFAULT_TEAMS = {
   1:  { school: 'Georgia',     name: 'Georgia Bulldogs',          abbrev: 'UGA',  id: '61',   record: '12-1' },
   2:  { school: 'Utah',        name: 'Utah Utes',                 abbrev: 'UTAH', id: '254',  record: '13-0' },
@@ -123,18 +123,22 @@ export const DEFAULT_TEAMS = {
 };
 // Kickoffs in ET ("YYYY-MM-DDTHH:MM"), plus the bowl / site name.
 export const DEFAULT_SCHEDULE = {
-  r1b: { et: '2026-12-18T20:00', bowl: 'First Round · Austin, TX' },
-  r1a: { et: '2026-12-19T12:00', bowl: 'First Round · Provo, UT' },
-  r1c: { et: '2026-12-19T15:30', bowl: 'First Round · Knoxville, TN' },
-  r1d: { et: '2026-12-19T19:30', bowl: 'First Round · Miami Gardens, FL' },
-  qfd: { et: '2026-12-30T19:30', bowl: 'Fiesta Bowl' },
-  qfc: { et: '2027-01-01T12:00', bowl: 'Cotton Bowl' },
-  qfa: { et: '2027-01-01T16:00', bowl: 'Peach Bowl' },
-  qfb: { et: '2027-01-01T20:00', bowl: 'Rose Bowl' },
-  sfa: { et: '2027-01-14T19:30', bowl: 'Orange Bowl' },
-  sfb: { et: '2027-01-15T19:30', bowl: 'Sugar Bowl' },
-  f:   { et: '2027-01-25T19:30', bowl: 'National Championship · Las Vegas' },
+  r1a: { et: '2026-12-18T20:00', bowl: 'First Round · Provo, UT',         espnId: '401874295' },
+  r1c: { et: '2026-12-19T12:00', bowl: 'First Round · Knoxville, TN',     espnId: '401874296' },
+  r1b: { et: '2026-12-19T15:30', bowl: 'First Round · Austin, TX',        espnId: '401874297' },
+  r1d: { et: '2026-12-19T19:30', bowl: 'First Round · Miami Gardens, FL', espnId: '401874298' },
+  qfd: { et: '2026-12-30T19:30', bowl: 'Fiesta Bowl',                     espnId: '401874299' },
+  qfc: { et: '2027-01-01T12:00', bowl: 'Cotton Bowl',                     espnId: '401874320' },
+  qfa: { et: '2027-01-01T16:00', bowl: 'Peach Bowl',                      espnId: '401874342' },
+  qfb: { et: '2027-01-01T20:00', bowl: 'Rose Bowl',                       espnId: '401874321' },
+  sfa: { et: '2027-01-14T19:30', bowl: 'Orange Bowl',                     espnId: '401874300' },
+  sfb: { et: '2027-01-15T19:30', bowl: 'Sugar Bowl',                      espnId: '401874301' },
+  f:   { et: '2027-01-25T19:30', bowl: 'National Championship · Las Vegas', espnId: '401874322' },
 };
+// ESPN scoreboard for the whole college postseason (all CFP games are in
+// "week 1" of the postseason). Note: ESPN rejects date *ranges* (HTTP 400).
+export const ESPN_POSTSEASON_URL =
+  'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&week=1&groups=80&limit=200';
 
 export function logoUrl(teamId) {
   return teamId ? `https://a.espncdn.com/i/teamlogos/ncaa/500/${teamId}.png` : '';

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210b" />
+  <link rel="stylesheet" href="style.css?v=20261210c" />
   <style>
     .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
     .settings-row:last-child { border-bottom: none; }
@@ -135,7 +135,7 @@
 
 <script type="module">
   import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET,
-           GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, logoUrl, participants } from './app.js?v=20261210b';
+           GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, ESPN_POSTSEASON_URL, logoUrl, participants } from './app.js?v=20261210c';
   import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -159,7 +159,7 @@
       sched[def.key] = {
         startMs: g.startMs || etInputToMs(DEFAULT_SCHEDULE[def.key].et),
         bowl:    g.bowl    || DEFAULT_SCHEDULE[def.key].bowl,
-        espnId:  g.espnId  || '',
+        espnId:  g.espnId  || DEFAULT_SCHEDULE[def.key].espnId || '',
       };
     }
     $('setupSavedPill').innerHTML = dbTeams
@@ -229,8 +229,9 @@
     const msg = $('espnMsg');
     const lines = [];
     try {
-      const url = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&groups=80&limit=300&dates=20261217-20270126';
-      const data = await (await fetch(url)).json();
+      const res = await fetch(ESPN_POSTSEASON_URL);
+      if (!res.ok) throw new Error(`ESPN answered with error ${res.status}.`);
+      const data = await res.json();
       const events = data?.events || [];
       if (!events.length) throw new Error('ESPN returned no postseason games for those dates.');
 
