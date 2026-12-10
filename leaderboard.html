@@ -23,7 +23,7 @@
     .rank { width: 30px; text-align: center; font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--ink-faint); flex-shrink: 0; }
     .rank.top { color: var(--accent); }
     .who { flex: 1; min-width: 0; }
-    .name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name { font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
     .name .you-tag { font-size: 11px; font-weight: 500; color: var(--ink-faint); margin-left: 4px; }
     .meta { font-size: 12px; color: var(--ink-faint); margin-top: 3px; }
     .champ { width: 34px; height: 34px; object-fit: contain; flex-shrink: 0; }
@@ -140,7 +140,7 @@
         ${r.champ ? `<img class="champ${out.has(String(r.champ)) ? ' out' : ''}" src="${logoUrl(r.champ)}" alt="" title="Champion pick: ${esc(byId[r.champ]?.school || '')}" onerror="this.style.visibility='hidden'" />` : '<span class="champ"></span>'}
         <div class="who">
           <div class="name">${esc(r.name)}${r.uid === me.uid ? '<span class="you-tag">(you)</span>' : ''}</div>
-          <div class="meta">Round picks: ${r.rp} · TB guess: ${r.tb ?? '—'}${r.tbDiff != null ? ` (off ${r.tbDiff})` : ''}</div>
+          <div class="meta">🎯 ${r.rp} round picks · TB ${r.tb ?? '—'}${r.tbDiff != null ? ` (off ${r.tbDiff})` : ''}</div>
         </div>
         <div class="pts"><div class="big">${r.points}</div><div class="small">max ${r.maxPossible}</div></div>
       </a>`).join('') || '<div class="state-box">No brackets were submitted.</div>';
