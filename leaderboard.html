@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leaderboard · CFP Bracket</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=20261210d" />
+  <style>
+    .page-body { max-width: 760px; }
+    .tabs { display: flex; gap: 4px; background: var(--cream-dark); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 14px; }
+    .tab { flex: 1; padding: 9px 10px; border: none; border-radius: 6px; background: transparent; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--ink-faint); cursor: pointer; }
+    .tab.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow-sm); }
+    .sub { font-size: 13px; color: var(--ink-faint); margin: 0 2px 12px; line-height: 1.5; }
+
+    .lb-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--cream-dark); text-decoration: none; color: inherit; }
+    .lb-row:last-child { border-bottom: none; }
+    a.lb-row:hover { background: #FAFAF8; }
+    .lb-row.you { background: #FEF9EE; box-shadow: inset 4px 0 0 var(--accent); }
+    .rank { width: 30px; text-align: center; font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--ink-faint); flex-shrink: 0; }
+    .rank.top { color: var(--accent); }
+    .who { flex: 1; min-width: 0; }
+    .name { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name .you-tag { font-size: 11px; font-weight: 500; color: var(--ink-faint); margin-left: 4px; }
+    .meta { font-size: 12px; color: var(--ink-faint); margin-top: 3px; }
+    .champ { width: 34px; height: 34px; object-fit: contain; flex-shrink: 0; }
+    .champ.out { opacity: .25; filter: grayscale(1); }
+    .pts { text-align: right; flex-shrink: 0; min-width: 52px; }
+    .pts .big { font-family: 'DM Serif Display', serif; font-size: 26px; color: var(--navy); line-height: 1; }
+    .pts .small { font-size: 11px; color: var(--ink-faint); margin-top: 2px; }
+
+    .prize { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--white); border: 1.5px solid #C0CEDF; border-radius: var(--radius); padding: 12px 16px; margin-bottom: 14px; font-size: 14px; }
+    .prize .lbl { font-size: 12px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; }
+    .leader { background: #EEF2F8; color: var(--navy); border-radius: 100px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+    .updated { font-size: 12px; color: var(--ink-faint); text-align: right; margin-top: 10px; }
+  </style>
+  <script>
+    (function () {
+      function show(msg) {
+        var el = document.getElementById('loadErr');
+        if (!el) { el = document.createElement('div'); el.id = 'loadErr';
+          el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#FDF0EF;color:#C0392B;border:1.5px solid #F0C4C0;border-radius:8px;padding:12px 14px;font:13px/1.45 sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.15)';
+          (document.body || document.documentElement).appendChild(el); }
+        el.textContent = '⚠️ Page error: ' + msg + ' — try a hard refresh (Cmd+Shift+R). If it keeps happening, send this message to the admin.';
+      }
+      window.addEventListener('error', function (e) { show(e.message || (e.error && e.error.message) || 'unknown error'); });
+      window.addEventListener('unhandledrejection', function (e) { show((e.reason && e.reason.message) || String(e.reason)); });
+    })();
+  </script>
+</head>
+<body>
+
+<nav id="mainNav"></nav>
+
+<div class="page-body">
+  <div class="page-header">
+    <h1>Leaderboard</h1>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="bracket">🏆 Bracket</button>
+    <button class="tab" data-tab="rounds">🎯 Round Picks Prize</button>
+  </div>
+
+  <div id="content"><div class="state-box"><div class="spinner"></div>Loading standings…</div></div>
+  <div class="updated" id="updated"></div>
+</div>
+
+<script type="module">
+  import { db, requireMember, initNav, esc, formatET, readCache, writeCache,
+           GAME_DEFS, logoUrl, teamsById, scoreBracket, eliminatedTeams, fetchEspn, mergeEspn, gameState,
+           assignRanks, syncResultsFromEspn } from './app.js?v=20261210d';
+  import { ref, get } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
+
+  const $ = id => document.getElementById(id);
+
+  let me = null, tab = 'bracket';
+  let teams = {}, byId = {}, dbGames = {}, games = {}, espn = null;
+  let lockTime = null, members = {}, brackets = {}, roundPicks = {};
+
+  const locked = () => !!lockTime && Date.now() >= lockTime;
+  const lastName = n => { const p = (n || '').trim().split(/\s+/); return (p[p.length - 1] || '').toLowerCase(); };
+
+  function champTotal() {
+    const f = games.f;
+    if (gameState(f) !== 'final' || f.homeScore == null || f.awayScore == null) return null;
+    return parseInt(f.homeScore, 10) + parseInt(f.awayScore, 10);   // ESPN scores can be strings
+  }
+
+  // Correct round picks per member, plus how many games they missed
+  function roundStats(uid) {
+    let correct = 0, missed = 0;
+    for (const d of GAME_DEFS) {
+      const g = games[d.key];
+      const st = gameState(g);
+      if (st === 'upcoming') continue;
+      const p = roundPicks[d.key]?.[uid];
+      if (!p) { if (g.homeId && g.awayId) missed++; continue; }
+      if (st === 'final' && String(p) === String(g.winnerId)) correct++;
+    }
+    return { correct, missed };
+  }
+  const decidedCount = () => GAME_DEFS.filter(d => gameState(games[d.key]) === 'final').length;
+
+  function renderBracket() {
+    const total = champTotal();
+    const out = eliminatedTeams(games);
+    const rows = Object.entries(members)
+      .filter(([uid]) => brackets[uid]?.picks && Object.keys(brackets[uid].picks).length)
+      .map(([uid, m]) => {
+        const b = brackets[uid];
+        const s = scoreBracket(b.picks, games);
+        const rs = roundStats(uid);
+        const tb = typeof b.tiebreak === 'number' ? b.tiebreak : null;
+        return { uid, name: m.displayName, ...s, rp: rs.correct, tb, tbDiff: tb != null && total != null ? Math.abs(tb - total) : null, champ: b.picks.f || null };
+      });
+    rows.sort((a, b) =>
+      b.points - a.points ||
+      b.rp - a.rp ||
+      (a.tbDiff ?? Infinity) - (b.tbDiff ?? Infinity) ||
+      b.maxPossible - a.maxPossible ||
+      lastName(a.name).localeCompare(lastName(b.name)));
+    assignRanks(rows, (a, b) => a.points === b.points && a.rp === b.rp && (a.tbDiff ?? -1) === (b.tbDiff ?? -1));
+
+    const noBracket = Object.keys(members).filter(uid => !rows.find(r => r.uid === uid)).length;
+    const anyFinal = decidedCount() > 0;
+
+    let html = `<div class="sub">1 pt per correct first-round and quarterfinal pick, 2 per semifinal, 3 for the champion (max 15). Ties: most correct round picks, then closest championship total-points guess${total != null ? ` (actual: <strong>${total}</strong>)` : ''}. Tap anyone to see their bracket.</div>`;
+    if (gameState(games.f) === 'final' && rows.length) {
+      const winners = rows.filter(r => r.rank === 1);
+      html += `<div class="prize"><span class="lbl">🏆 Bracket ${winners.length > 1 ? 'co-winners' : 'winner'}</span>${winners.map(w => `<span class="leader">${esc(w.name)} — ${w.points} pts</span>`).join('')}</div>`;
+    }
+    html += '<div class="card">';
+    html += rows.map(r => `
+      <a class="lb-row${r.uid === me.uid ? ' you' : ''}" href="bracket.html?u=${encodeURIComponent(r.uid)}">
+        <div class="rank${r.rank === 1 && anyFinal ? ' top' : ''}">${r.rank}</div>
+        ${r.champ ? `<img class="champ${out.has(String(r.champ)) ? ' out' : ''}" src="${logoUrl(r.champ)}" alt="" title="Champion pick: ${esc(byId[r.champ]?.school || '')}" onerror="this.style.visibility='hidden'" />` : '<span class="champ"></span>'}
+        <div class="who">
+          <div class="name">${esc(r.name)}${r.uid === me.uid ? '<span class="you-tag">(you)</span>' : ''}</div>
+          <div class="meta">Round picks: ${r.rp} · TB guess: ${r.tb ?? '—'}${r.tbDiff != null ? ` (off ${r.tbDiff})` : ''}</div>
+        </div>
+        <div class="pts"><div class="big">${r.points}</div><div class="small">max ${r.maxPossible}</div></div>
+      </a>`).join('') || '<div class="state-box">No brackets were submitted.</div>';
+    html += '</div>';
+    if (noBracket) html += `<div class="updated" style="text-align:left">${noBracket} member${noBracket > 1 ? 's' : ''} didn’t submit a bracket.</div>`;
+    $('content').innerHTML = html;
+  }
+
+  function renderRounds() {
+    const decided = decidedCount();
+    const rows = Object.entries(members).map(([uid, m]) => ({ uid, name: m.displayName, ...roundStats(uid) }));
+    rows.sort((a, b) => b.correct - a.correct || a.missed - b.missed || lastName(a.name).localeCompare(lastName(b.name)));
+    assignRanks(rows, (a, b) => a.correct === b.correct);
+
+    let html = `<div class="sub">Most correct round picks out of all 11 games wins the bonus prize. Round picks are made on the <a href="rounds.html">Round Picks</a> page before each game; a missed game counts as 0.</div>`;
+    if (gameState(games.f) === 'final' && rows.length) {
+      const w = rows.filter(r => r.rank === 1);
+      html += `<div class="prize"><span class="lbl">🎯 Prize ${w.length > 1 ? 'co-winners' : 'winner'}</span>${w.map(x => `<span class="leader">${esc(x.name)} — ${x.correct}/11</span>`).join('')}</div>`;
+    }
+    html += '<div class="card">' + rows.map(r => `
+      <div class="lb-row${r.uid === me.uid ? ' you' : ''}">
+        <div class="rank${r.rank === 1 && decided ? ' top' : ''}">${r.rank}</div>
+        <div class="who">
+          <div class="name">${esc(r.name)}${r.uid === me.uid ? '<span class="you-tag">(you)</span>' : ''}</div>
+          <div class="meta">${r.missed ? `<span style="color:var(--red)">${r.missed} missed</span>` : 'No missed games'}</div>
+        </div>
+        <div class="pts"><div class="big">${r.correct}</div><div class="small">of ${decided} decided</div></div>
+      </div>`).join('') + '</div>';
+    $('content').innerHTML = html;
+  }
+
+  function renderBeforeLock() {
+    const n = Object.keys(members).length;
+    $('content').innerHTML = `<div class="card card-pad" style="text-align:center">
+      <div style="font-size:40px;margin-bottom:8px">🔒</div>
+      <div style="font-weight:700;font-size:16px;margin-bottom:6px">Standings appear when brackets lock</div>
+      <div style="color:var(--ink-light);font-size:14px;line-height:1.5">${lockTime ? `Brackets lock <strong>${esc(formatET(lockTime))}</strong>.` : 'Brackets open soon.'} Until then nobody can see anyone else’s picks.<br>${n} member${n === 1 ? '' : 's'} signed up so far.</div>
+      <a class="btn btn-gold" href="bracket.html" style="margin-top:14px">Fill out my bracket</a>
+    </div>`;
+  }
+
+  function render() {
+    if (!locked()) { renderBeforeLock(); return; }
+    if (tab === 'bracket') renderBracket(); else renderRounds();
+    $('updated').textContent = `Updated ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+  }
+
+  document.querySelector('.tabs').addEventListener('click', e => {
+    const t = e.target.closest('.tab');
+    if (!t) return;
+    tab = t.dataset.tab;
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+    if (me) render();
+  });
+
+  async function loadRoundPicks() {
+    const started = GAME_DEFS.filter(d => gameState(games[d.key]) !== 'upcoming');
+    const snaps = await Promise.all(started.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)));
+    roundPicks = {};
+    started.forEach((d, i) => { roundPicks[d.key] = snaps[i]?.exists() ? snaps[i].val() : {}; });
+  }
+
+  async function refresh(isAdmin) {
+    try {
+      if (isAdmin) dbGames = (await syncResultsFromEspn()).games;
+      espn = await fetchEspn();
+    } catch (e) { console.warn('ESPN refresh failed', e); }
+    games = mergeEspn(dbGames, espn, teams);
+    if (locked()) await loadRoundPicks();
+    render();
+  }
+
+  requireMember(async ({ user, member, isAdmin, data }) => {
+    me = user;
+    initNav({ activePage: 'leaderboard.html', isAdmin, userName: member.displayName || user.email });
+    if (data?.__error) { $('content').innerHTML = `<div class="state-box">Could not load: ${esc(data.__error.message)}</div>`; return; }
+    ({ teams, lockTime, members } = data);
+    dbGames = data.games;
+    byId = teamsById(teams);
+    games = mergeEspn(dbGames, null, teams);
+    writeCache({ teams, games: dbGames });
+
+    if (locked()) {
+      try { const b = await get(ref(db, 'brackets')); brackets = b.exists() ? b.val() : {}; } catch (e) { brackets = {}; }
+      await loadRoundPicks();
+    }
+    render();
+    refresh(isAdmin);
+    setInterval(() => {
+      if (GAME_DEFS.some(d => gameState(games[d.key]) === 'live')) refresh(isAdmin);
+    }, 2 * 60 * 1000);
+  }, {
+    load: async () => {
+      const [l, t, g, m] = await Promise.all([
+        get(ref(db, 'settings/lockTime')), get(ref(db, 'teams')), get(ref(db, 'games')), get(ref(db, 'members')),
+      ]);
+      return {
+        lockTime: l.exists() ? l.val() : null,
+        teams: t.exists() ? t.val() : {},
+        games: g.exists() ? g.val() : {},
+        members: m.exists() ? m.val() : {},
+      };
+    },
+  });
+</script>
+</body>
+</html>

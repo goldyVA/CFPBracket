@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210c" />
+  <link rel="stylesheet" href="style.css?v=20261210d" />
   <style>
     .page-body { max-width: 720px; }
     .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -153,7 +153,8 @@
 <script type="module">
   import { db, requireMember, initNav, esc, toast, formatET,
            ROUNDS, GAME_DEFS, GAME_BY_KEY, logoUrl, teamsById, participants, prunePicks,
-           actualWinners, eliminatedTeams, scoreBracket } from './app.js?v=20261210c';
+           actualWinners, eliminatedTeams, scoreBracket,
+           readCache, writeCache, cachedUid, fetchEspn, mergeEspn, syncResultsFromEspn } from './app.js?v=20261210d';
   import { ref, get, set } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -171,10 +172,12 @@
   let memberNames = {};    // uid → name
   let activeTab = 'R1';
   let saving = Promise.resolve();
+  let liveData = false;    // false while showing the on-device cached copy
+  let dbGames = {};        // games as stored (games = with live ESPN layered on)
 
   const isLocked = () => !lockTime || Date.now() >= lockTime;
   const isOpen   = () => !!lockTime && Date.now() < lockTime;
-  const editable = () => isOpen() && viewing === me.uid;
+  const editable = () => liveData && !!me && isOpen() && viewing === me.uid;
   const pickCount = b => Object.keys(b?.picks || {}).length;
   const isComplete = b => pickCount(b) === GAME_DEFS.length && b?.tiebreak != null;
 
@@ -465,31 +468,41 @@
     } catch (e) { console.warn('Could not load other brackets', e); }
   }
 
+  // ── Draw instantly from the on-device copy (repeat visits) ───────────
+  (function drawFromCache() {
+    const c = readCache();
+    const uid = cachedUid();
+    if (!c.teams || !c.games || !uid) return;
+    teams = c.teams; dbGames = c.games; games = mergeEspn(dbGames, null, teams);
+    lockTime = c.lockTime ?? null;
+    byId = teamsById(teams);
+    myBracket = c.bracket?.uid === uid ? { ...c.bracket.data, picks: { ...(c.bracket.data?.picks || {}) } } : { picks: {} };
+    viewBracket = myBracket;
+    viewing = uid;
+    me = { uid };
+    const firstOpen = ROUNDS.find(r => GAME_DEFS.filter(d => d.round === r.key).some(d => !myBracket.picks[d.key]));
+    activeTab = isLocked() && lockTime ? 'SUM' : (firstOpen ? firstOpen.key : 'SUM');
+    render();
+  })();
+
   // ── Start ────────────────────────────────────────────────────────────
-  requireMember(async ({ user, member, isAdmin }) => {
+  requireMember(async ({ user, member, isAdmin, data }) => {
     me = user;
     viewing = user.uid;
     initNav({ activePage: 'bracket.html', isAdmin, userName: member.displayName || user.email });
 
-    try {
-      const [lSnap, tSnap, gSnap, bSnap] = await Promise.all([
-        get(ref(db, 'settings/lockTime')),
-        get(ref(db, 'teams')),
-        get(ref(db, 'games')),
-        get(ref(db, `brackets/${user.uid}`)),
-      ]);
-      lockTime = lSnap.exists() ? lSnap.val() : null;
-      teams    = tSnap.exists() ? tSnap.val() : {};
-      games    = gSnap.exists() ? gSnap.val() : {};
-      myBracket = bSnap.exists() ? bSnap.val() : { picks: {} };
-      if (!myBracket.picks) myBracket.picks = {};
-      viewBracket = myBracket;
-      byId = teamsById(teams);
-    } catch (e) {
-      console.error(e);
-      $('tabContent').innerHTML = `<div class="state-box">Could not load the bracket: ${esc(e.message)}</div>`;
+    if (data?.__error) {
+      $('tabContent').innerHTML = `<div class="state-box">Could not load the bracket: ${esc(data.__error.message)}</div>`;
       return;
     }
+    lockTime = data.lockTime; teams = data.teams; dbGames = data.games;
+    myBracket = data.bracket || { picks: {} };
+    if (!myBracket.picks) myBracket.picks = {};
+    viewBracket = myBracket;
+    byId = teamsById(teams);
+    games = mergeEspn(dbGames, null, teams);
+    liveData = true;
+    writeCache({ teams, games: dbGames, lockTime, bracket: { uid: user.uid, data: myBracket } });
 
     if (!Object.keys(byId).length) {
       $('tabsBar').style.display = 'none';
@@ -500,12 +513,35 @@
 
     if (!lockTime) showTop('Brackets aren’t open yet. You can look around, but picks can’t be saved until the admin opens it.', 'warn');
 
-    // Jump to the first round that still needs picks
+    const wanted = new URLSearchParams(location.search).get('u');
     const firstOpen = ROUNDS.find(r => GAME_DEFS.filter(d => d.round === r.key).some(d => !myBracket.picks[d.key]));
     activeTab = isLocked() && lockTime ? 'SUM' : (firstOpen ? firstOpen.key : 'SUM');
 
-    if (lockTime && isLocked()) await loadEveryone();
+    if (lockTime && isLocked()) {
+      await loadEveryone();
+      if (wanted && wanted !== user.uid && memberNames[wanted]) {
+        $('viewerSelect').value = wanted;
+        $('viewerSelect').dispatchEvent(new Event('change'));
+      }
+    }
     render();
+
+    // Keep the cache's copy of my bracket fresh after each save
+    const origSave = save;
+    save = () => { origSave(); writeCache({ bracket: { uid: user.uid, data: myBracket } }); };
+
+    // Live scores from ESPN (and, for the admin, save new results)
+    const refresh = async () => {
+      try {
+        if (isAdmin) dbGames = (await syncResultsFromEspn()).games;
+        games = mergeEspn(dbGames, await fetchEspn(), teams);
+        render();
+      } catch (e) { console.warn('ESPN refresh failed', e); }
+    };
+    if (isLocked() && lockTime) {
+      refresh();
+      setInterval(() => { if (GAME_DEFS.some(d => { const g = games[d.key]; return g?.startMs && Date.now() >= g.startMs && !g.winnerId; })) refresh(); }, 2 * 60 * 1000);
+    }
 
     // Lock automatically while the page is open
     if (isOpen()) {
@@ -516,6 +552,21 @@
         render();
       }, ms + 500);
     }
+  }, {
+    load: async (user) => {
+      const [lSnap, tSnap, gSnap, bSnap] = await Promise.all([
+        get(ref(db, 'settings/lockTime')),
+        get(ref(db, 'teams')),
+        get(ref(db, 'games')),
+        get(ref(db, `brackets/${user.uid}`)),
+      ]);
+      return {
+        lockTime: lSnap.exists() ? lSnap.val() : null,
+        teams:    tSnap.exists() ? tSnap.val() : {},
+        games:    gSnap.exists() ? gSnap.val() : {},
+        bracket:  bSnap.exists() ? bSnap.val() : null,
+      };
+    },
   });
 </script>
 </body>

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210c" />
+  <link rel="stylesheet" href="style.css?v=20261210d" />
   <style>
     .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
     .settings-row:last-child { border-bottom: none; }
@@ -104,6 +104,28 @@
     </div>
   </div>
 
+  <!-- ── Results ── -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">Results</span>
+      <button class="btn btn-navy btn-sm" id="syncBtn">🔄 Sync results from ESPN</button>
+    </div>
+    <div class="card card-pad" style="margin-bottom:12px">
+      <div class="settings-sub" style="max-width:none;margin:0">
+        Results come from ESPN. Every time you (the admin) open the Admin page, Round Picks or the Leaderboard, your browser checks ESPN and saves new results automatically. ESPN blocks Google's servers, so this has to run in your browser. Members always see live ESPN scores either way. If ESPN is wrong or slow, type the score, pick the winner and tap <strong>Save</strong>. A hand-entered result is marked <span class="pill pill-gold">manual</span> and ESPN never overwrites it until you tap <strong>Clear</strong>.
+      </div>
+      <div class="msg" id="syncMsg" style="margin-top:12px;white-space:pre-line"></div>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="setup-table">
+          <thead><tr><th>Game</th><th>Away</th><th>Home</th><th>Winner</th><th></th></tr></thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Settings ── -->
   <div class="section">
     <div class="section-header"><span class="section-title">Bracket Lock</span></div>
@@ -127,7 +149,7 @@
   <div class="section">
     <div class="section-header">
       <span class="section-title">Members <span class="count-chip" id="memberCount"></span></span>
-      <button class="btn btn-ghost btn-sm" id="copyEmailsBtn">📋 Copy emails</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="copyEmailsBtn">📋 Copy all emails</button><button class="btn btn-ghost btn-sm" id="copyIncompleteBtn">📋 Emails: bracket not done</button></div>
     </div>
     <div class="card" id="membersList"><div class="state-box"><div class="spinner"></div></div></div>
   </div>
@@ -135,7 +157,8 @@
 
 <script type="module">
   import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET,
-           GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, ESPN_POSTSEASON_URL, logoUrl, participants } from './app.js?v=20261210c';
+           GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, ESPN_POSTSEASON_URL, logoUrl, participants,
+           teamsById, gameState, syncResultsFromEspn } from './app.js?v=20261210d';
   import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -395,10 +418,14 @@
     ]);
     const priv = pSnap.exists() ? pSnap.val() : {};
     const brk  = bSnap.exists() ? bSnap.val() : {};
+    // Round picks made per member (admin can read each game's picks)
+    const rpSnaps = await Promise.all(GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)));
+    const rpCount = {};
+    rpSnaps.forEach(sn => { if (sn?.exists()) Object.keys(sn.val()).forEach(uid => { rpCount[uid] = (rpCount[uid] || 0) + 1; }); });
     members = [];
     if (mSnap.exists()) {
       mSnap.forEach(c => {
-        members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null });
+        members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });
       });
     }
     members.sort((a, b) => (b.uid === me.uid) - (a.uid === me.uid) || lastName(a.displayName).localeCompare(lastName(b.displayName)));
@@ -427,6 +454,7 @@
           </div>
           <div class="member-meta">Joined ${m.joinedAt ? new Date(m.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</div>
           ${status}
+          <span class="pill pill-grey" title="Round picks made">🎯 ${m.rp}/11</span>
           <div class="row-actions">
             <button class="btn btn-ghost btn-sm" data-act="rename" data-uid="${m.uid}">Rename</button>
             ${isMe ? '' : `<button class="btn btn-danger btn-sm" data-act="remove" data-uid="${m.uid}">Remove</button>`}
@@ -483,12 +511,117 @@
     toast(`Copied ${members.filter(m => m.email).length} emails.`);
   });
 
+  // ── Results ──────────────────────────────────────────────────────────
+  let rGames = {}, rTeams = {}, rById = {};
+
+  async function loadResults() {
+    const [g, t] = await Promise.all([get(ref(db, 'games')), get(ref(db, 'teams'))]);
+    rGames = g.exists() ? g.val() : {};
+    rTeams = t.exists() ? t.val() : {};
+    rById = teamsById(rTeams);
+    renderResults();
+  }
+
+  function renderResults() {
+    const body = $('resultsBody');
+    if (!Object.keys(rById).length) { body.innerHTML = '<tr><td colspan="5" style="color:var(--ink-faint)">Save the bracket first.</td></tr>'; return; }
+    const defs = [...GAME_DEFS].sort((a, b) => (rGames[a.key]?.startMs || 0) - (rGames[b.key]?.startMs || 0));
+    body.innerHTML = defs.map(def => {
+      const g = rGames[def.key] || {};
+      const st = gameState(g);
+      const label = (g.bowl || def.key).startsWith('First Round · ') ? `First Round · ${g.bowl.slice(14)}` : (g.bowl || def.key).split(' ·')[0];
+      const nm = id => id ? esc(rById[id]?.school || id) : '<span style="color:var(--ink-faint)">TBD</span>';
+      const ready = g.homeId && g.awayId;
+      const status = st === 'final' ? `<span class="pill pill-green">Final</span>${g.manual ? ' <span class="pill pill-gold">manual</span>' : ''}`
+                   : st === 'live' ? '<span class="pill pill-red">Live</span>' : `<span style="font-size:12px;color:var(--ink-faint)">${esc(formatET(g.startMs))}</span>`;
+      return `<tr data-key="${def.key}">
+        <td class="game-label">${esc(label)}<small>${status}</small></td>
+        <td>${nm(g.awayId)}<br><input class="input" data-f="awayScore" inputmode="numeric" style="width:70px;margin-top:4px" value="${g.awayScore ?? ''}" ${ready ? '' : 'disabled'} /></td>
+        <td>${nm(g.homeId)}<br><input class="input" data-f="homeScore" inputmode="numeric" style="width:70px;margin-top:4px" value="${g.homeScore ?? ''}" ${ready ? '' : 'disabled'} /></td>
+        <td><select class="input" data-f="winnerId" ${ready ? '' : 'disabled'}>
+              <option value="">—</option>
+              ${ready ? `<option value="${g.awayId}" ${g.winnerId === g.awayId ? 'selected' : ''}>${esc(rById[g.awayId]?.school || '')}</option>
+                         <option value="${g.homeId}" ${g.winnerId === g.homeId ? 'selected' : ''}>${esc(rById[g.homeId]?.school || '')}</option>` : ''}
+            </select></td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-navy btn-sm" data-act="saveResult" ${ready ? '' : 'disabled'}>Save</button>
+          ${g.manual ? '<button class="btn btn-ghost btn-sm" data-act="clearResult">Clear</button>' : ''}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function runSync({ quiet = false } = {}) {
+    const msg = $('syncMsg');
+    const btn = $('syncBtn');
+    btn.disabled = true; btn.textContent = 'Syncing…';
+    try {
+      const res = await syncResultsFromEspn();
+      if (res.changes.length) {
+        msg.textContent = 'Saved from ESPN:\n' + res.changes.join('\n');
+        msg.className = 'msg info show';
+      } else if (!quiet) {
+        msg.textContent = res.wrote ? 'Scores updated from ESPN.' : 'Everything already matches ESPN. ✅';
+        msg.className = 'msg info show';
+      }
+      await loadResults();
+    } catch (e) {
+      console.error(e);
+      { msg.textContent = `Couldn't sync from ESPN: ${e.message}. You can enter results by hand below.`; msg.className = 'msg warn show'; }
+    } finally {
+      btn.disabled = false; btn.textContent = '🔄 Sync results from ESPN';
+    }
+  }
+  $('syncBtn').addEventListener('click', () => runSync());
+
+  $('resultsBody').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    const key = tr.dataset.key;
+    const g = rGames[key] || {};
+    if (btn.dataset.act === 'saveResult') {
+      const as = tr.querySelector('[data-f="awayScore"]').value.trim();
+      const hs = tr.querySelector('[data-f="homeScore"]').value.trim();
+      const w  = tr.querySelector('[data-f="winnerId"]').value;
+      const a = as === '' ? null : parseInt(as, 10), h = hs === '' ? null : parseInt(hs, 10);
+      if ((as !== '' && isNaN(a)) || (hs !== '' && isNaN(h))) { toast('Scores must be numbers.', 'error'); return; }
+      if (!w) { toast('Pick the winner.', 'error'); return; }
+      if (a != null && h != null && ((w === g.homeId && h <= a) || (w === g.awayId && a <= h))) {
+        if (!confirm('The winner you picked has the lower (or equal) score. Save anyway?')) return;
+      }
+      if (!confirm(`Save ${rById[w]?.school || 'this team'} as the winner? ESPN won't overwrite it until you tap Clear.`)) return;
+      try {
+        await update(ref(db, `games/${key}`), { winnerId: w, awayScore: a, homeScore: h, final: true, manual: true });
+        toast('✅ Result saved');
+        await runSync({ quiet: true });   // fills in the next round's matchup
+      } catch (err) { console.error(err); toast('Save failed: ' + err.message, 'error'); }
+    }
+    if (btn.dataset.act === 'clearResult') {
+      if (!confirm('Clear this hand-entered result? ESPN results will be used again.')) return;
+      try {
+        await update(ref(db, `games/${key}`), { winnerId: null, awayScore: null, homeScore: null, final: null, manual: null });
+        toast('Cleared');
+        await runSync({ quiet: true });
+      } catch (err) { console.error(err); toast('Clear failed: ' + err.message, 'error'); }
+    }
+  });
+
+  $('copyIncompleteBtn').addEventListener('click', async () => {
+    const list = members.filter(m => m.email && !(m.bracket?.picks && Object.keys(m.bracket.picks).length >= 11 && m.bracket.tiebreak != null));
+    if (!list.length) { toast('Everyone has a complete bracket! 🎉'); return; }
+    const text = list.map(m => m.email).join('\r\n');
+    try { await navigator.clipboard.writeText(text); toast(`Copied ${list.length} email${list.length > 1 ? 's' : ''} (bracket not done).`); }
+    catch (e) { prompt('Copy these emails:', list.map(m => m.email).join(', ')); }
+  });
+
   // ── Start ────────────────────────────────────────────────────────────
   requireMember(async ({ user, member, isAdmin }) => {
     me = user;
     initNav({ activePage: 'admin.html', isAdmin, userName: member.displayName || user.email });
     try {
-      await Promise.all([loadSetup(), loadLock(), loadMembers()]);
+      await Promise.all([loadSetup(), loadLock(), loadMembers(), loadResults()]);
+      runSync({ quiet: true });   // pull any new results from ESPN
     } catch (e) {
       console.error(e);
       $('membersList').innerHTML = `<div class="state-box">Could not load: ${esc(e.message)}<br>Have you published the database rules?</div>`;

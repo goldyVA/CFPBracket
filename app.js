@@ -4,7 +4,7 @@
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
-import { getDatabase, ref, get } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+import { getDatabase, ref, get, update } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 
 export const firebaseConfig = {
   apiKey:            "AIzaSyC9GV5CZ8Qc-90qAH9JA1W5dgEu-8Z3JNk",
@@ -276,15 +276,176 @@ export function initNav({ activePage, isAdmin = false, userName = '' }) {
 
 // ── Sign-in guard for every page except index.html ────────────────────
 // Sends signed-out visitors (or accounts without a member record) to the
-// home page, otherwise calls back with { user, member, isAdmin }.
-export function requireMember(callback, { adminOnly = false } = {}) {
+// home page, otherwise calls back with { user, member, isAdmin, data }.
+// Pass load(user) to start a page's own database reads at the same time
+// as the member check (faster than waiting for one, then the other).
+export function requireMember(callback, { adminOnly = false, load = null } = {}) {
   onAuthStateChanged(auth, async (user) => {
     if (!user) { window.location.href = 'index.html'; return; }
-    const snap = await get(ref(db, `members/${user.uid}`));
+    const [snap, data] = await Promise.all([
+      get(ref(db, `members/${user.uid}`)),
+      load ? load(user).catch(err => ({ __error: err })) : Promise.resolve(null),
+    ]);
     if (!snap.exists()) { window.location.href = 'index.html'; return; }
     const member  = snap.val();
     const isAdmin = isAdminUser(user);
     if (adminOnly && !isAdmin) { window.location.href = 'index.html'; return; }
-    callback({ user, member, isAdmin });
+    try { localStorage.setItem('cfp_uid', user.uid); } catch (e) {}
+    callback({ user, member, isAdmin, data });
   });
+}
+
+// ── Small on-device cache (lets pages draw instantly on repeat visits) ─
+const CACHE_KEY = 'cfp_cache_v1';
+export function readCache() {
+  try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { return {}; }
+}
+export function writeCache(patch) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ ...readCache(), ...patch, savedAt: Date.now() })); } catch (e) {}
+}
+export function cachedUid() { try { return localStorage.getItem('cfp_uid'); } catch (e) { return null; } }
+
+// ── ESPN results ──────────────────────────────────────────────────────
+// ESPN works from browsers (it blocks Google's servers), so every page can
+// show live scores. Only the admin's browser WRITES results to the database.
+export async function fetchEspn() {
+  const res = await fetch(ESPN_POSTSEASON_URL);
+  if (!res.ok) throw new Error(`ESPN answered with error ${res.status}`);
+  return parseEspn(await res.json());
+}
+
+// → { espnEventId: { startMs, final, detail, scores: {teamId: number}, winnerId } }
+export function parseEspn(data) {
+  const out = {};
+  for (const ev of data?.events || []) {
+    const c = ev.competitions?.[0];
+    if (!c) continue;
+    const st = c.status?.type || ev.status?.type || {};
+    const scores = {};
+    let winnerId = null;
+    for (const x of c.competitors || []) {
+      const id = String(x.team?.id ?? '');
+      if (!id || id.startsWith('-')) continue;          // TBD slots
+      const n = parseInt(x.score, 10);                   // ESPN scores are strings
+      scores[id] = isNaN(n) ? null : n;
+      if (x.winner === true) winnerId = id;
+    }
+    const final = st.completed === true;
+    if (final && !winnerId) {                            // fallback: compare scores
+      const ids = Object.keys(scores);
+      if (ids.length === 2 && scores[ids[0]] != null && scores[ids[1]] != null && scores[ids[0]] !== scores[ids[1]]) {
+        winnerId = scores[ids[0]] > scores[ids[1]] ? ids[0] : ids[1];
+      }
+    }
+    out[String(ev.id)] = {
+      startMs: Date.parse(c.date || ev.date) || null,
+      final, detail: st.shortDetail || st.detail || '',
+      scores, winnerId: final ? winnerId : null,
+    };
+  }
+  return out;
+}
+
+// Fill each game's teams from earlier winners, in bracket order.
+function fillParticipants(g, teams) {
+  for (const def of GAME_DEFS) {
+    const x = g[def.key] || (g[def.key] = {});
+    const p = participants(def.key, actualWinners(g), teams);
+    if (def.home.from) x.homeId = p.homeId || null;
+    if (def.away.from) x.awayId = p.awayId || null;
+    if (!x.homeId && p.homeId) x.homeId = p.homeId;
+    if (!x.awayId && p.awayId) x.awayId = p.awayId;
+  }
+  return g;
+}
+
+// Games as stored, with live ESPN scores/results layered on top for display
+// and scoring. A result the admin entered by hand ("manual") always wins.
+export function mergeEspn(games, espn, teams) {
+  const g = JSON.parse(JSON.stringify(games || {}));
+  for (const def of GAME_DEFS) {
+    const x = g[def.key] || (g[def.key] = {});
+    const e = x.espnId ? espn?.[String(x.espnId)] : null;
+    if (!e || x.manual) continue;
+    x.detail = e.detail;
+    if (e.final && e.winnerId && !x.winnerId) x.winnerId = e.winnerId;
+    x._scores = e.scores;
+  }
+  fillParticipants(g, teams);
+  for (const def of GAME_DEFS) {
+    const x = g[def.key];
+    if (!x._scores) continue;
+    if (x.homeId && x._scores[x.homeId] != null) x.homeScore = x._scores[x.homeId];
+    if (x.awayId && x._scores[x.awayId] != null) x.awayScore = x._scores[x.awayId];
+    delete x._scores;
+  }
+  return g;
+}
+
+// Status of a game, by kickoff time rather than ESPN's many status names.
+export function gameState(x) {
+  if (x?.winnerId) return 'final';
+  if (x?.startMs && Date.now() >= x.startMs) return 'live';
+  return 'upcoming';
+}
+
+// ADMIN ONLY: pull results from ESPN and write them to the database.
+// Returns a list of human-readable changes.
+export async function syncResultsFromEspn() {
+  const [espn, gSnap, tSnap] = await Promise.all([
+    fetchEspn(), get(ref(db, 'games')), get(ref(db, 'teams')),
+  ]);
+  const before = gSnap.exists() ? gSnap.val() : {};
+  const teams  = tSnap.exists() ? tSnap.val() : {};
+  const after  = JSON.parse(JSON.stringify(before));
+  const changes = [];
+
+  for (const def of GAME_DEFS) {
+    const x = after[def.key] || (after[def.key] = {});
+    const e = x.espnId ? espn[String(x.espnId)] : null;
+    if (!e || x.manual) continue;
+    // Kickoff moved? Only update games that haven't started.
+    if (e.startMs && x.startMs && e.startMs !== x.startMs && Date.now() < x.startMs && Date.now() < e.startMs) {
+      changes.push(`${x.bowl || def.key}: kickoff moved to ${formatET(e.startMs)}`);
+      x.startMs = e.startMs;
+    }
+    if (e.final && e.winnerId && x.winnerId !== e.winnerId) {
+      x.winnerId = e.winnerId;
+      x.final = true;
+    }
+    x._scores = e.scores;
+    x.detail = e.detail || '';
+  }
+  fillParticipants(after, teams);
+
+  const updates = {};
+  for (const def of GAME_DEFS) {
+    const a = after[def.key], b = before[def.key] || {};
+    if (a._scores) {
+      if (a.homeId && a._scores[a.homeId] != null) a.homeScore = a._scores[a.homeId];
+      if (a.awayId && a._scores[a.awayId] != null) a.awayScore = a._scores[a.awayId];
+      delete a._scores;
+    }
+    for (const f of ['startMs', 'homeId', 'awayId', 'homeScore', 'awayScore', 'winnerId', 'final', 'detail']) {
+      const nv = a[f] ?? null, ov = b[f] ?? null;
+      if (nv !== ov) updates[`games/${def.key}/${f}`] = nv;
+    }
+    if (a.winnerId && a.winnerId !== (b.winnerId ?? null)) {
+      const tb = teamsById(teams);
+      changes.push(`${(a.bowl || def.key).split(' ·')[0]}: ${tb[a.winnerId]?.school || a.winnerId} won ${a.homeScore ?? '?'}–${a.awayScore ?? '?'}`.replace(/(\d+)–(\d+)/, (m, h, w) => `${Math.max(h, w)}–${Math.min(h, w)}`));
+    }
+    for (const side of ['homeId', 'awayId']) {
+      if (a[side] && a[side] !== (b[side] ?? null) && GAME_BY_KEY[def.key][side === 'homeId' ? 'home' : 'away'].from) {
+        changes.push(`${(a.bowl || def.key).split(' ·')[0]}: matchup set (${teamsById(teams)[a[side]]?.school || a[side]})`);
+      }
+    }
+  }
+  if (Object.keys(updates).length) await update(ref(db), updates);
+  return { changes, wrote: Object.keys(updates).length, games: after };
+}
+
+// Competition ranking: [1, 2, 2, 4]. sameAs(a, b) says whether two rows tie.
+export function assignRanks(rows, sameAs) {
+  rows.forEach((r, i) => { r.rank = i > 0 && sameAs(r, rows[i - 1]) ? rows[i - 1].rank : i + 1; });
+  return rows;
 }
