@@ -161,4 +161,4 @@ button, a, [role="button"] {
 .drawer-badge { margin-left: auto; background: var(--red); color: var(--white); font-size: 12px; font-weight: 700; border-radius: 100px; padding: 1px 8px; }
 .nav-badge[hidden], .drawer-badge[hidden], .hb-dot[hidden] { display: none; }
 .hamburger { position: relative; }
-.hb-dot { position: absolute; top: -4px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--red); border: 2px solid var(--white); }
+.hb-dot { position: absolute; top: -7px; right: -7px; width: 17px; height: 17px; border-radius: 50%; background: var(--red); border: 2.5px solid var(--white); box-shadow: 0 1px 4px rgba(192,57,43,.45); }
