@@ -221,6 +221,11 @@ export function scoreBracket(picks, games) {
 // First-round round picks DEFAULT to your bracket picks (same 4 games), but
 // can be changed on the Round Picks page until each game kicks off.
 // Later rounds are always picked by hand.
+// The round-picks prize tiebreaker (title-game total points) is open while
+// the title-game matchup is set and it hasn't kicked off.
+export function titleGuessOpen(f, now = Date.now()) {
+  return !!(f?.homeId && f?.awayId && f?.startMs && now < f.startMs && !f?.winnerId);
+}
 export const isBracketRound = key => GAME_BY_KEY[key]?.round === 'R1';
 export function effectiveRoundPick(key, uid, roundPicks, brackets) {
   const own = roundPicks?.[key]?.[uid];
@@ -315,10 +320,11 @@ export async function refreshNavBadges() {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   try {
-    const [lSnap, bSnap, gSnap, ...pSnaps] = await Promise.all([
+    const [lSnap, bSnap, gSnap, tSnap, ...pSnaps] = await Promise.all([
       get(ref(db, 'settings/lockTime')),
       get(ref(db, `brackets/${uid}`)),
       get(ref(db, 'games')),
+      get(ref(db, `roundTiebreak/${uid}`)),
       ...GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}/${uid}`))),
     ]);
     const lockTime = lSnap.exists() ? lSnap.val() : null;
@@ -333,7 +339,7 @@ export async function refreshNavBadges() {
         const g = games[d.key] || {};
         const hasPick = pSnaps[i].exists() || (isBracketRound(d.key) && !!b.picks?.[d.key]);
         return g.homeId && g.awayId && g.startMs && now < g.startMs && !g.winnerId && !hasPick;
-      }).length,
+      }).length + (titleGuessOpen(games.f, now) && !tSnap.exists() ? 1 : 0),
     };
     for (const [k, n] of Object.entries(counts)) {
       if (pageSetBadges.has(k)) continue;     // the page itself has fresher numbers

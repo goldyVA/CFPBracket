@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210f" />
+  <link rel="stylesheet" href="style.css?v=20261210g" />
   <style>
     .page-body { max-width: 720px; }
     .intro { font-size: 14px; color: var(--ink-light); line-height: 1.5; margin: -12px 0 16px; }
@@ -28,6 +28,15 @@
     .allset .row { font-size: 13px; color: var(--ink-light); line-height: 1.45; }
     .allset.idle { background: var(--white); border-color: var(--cream-dark); }
     .allset.idle .t { color: var(--navy); }
+.rtb { margin: 0 10px 12px; padding: 12px 14px; border: 1.5px solid var(--cream-dark); border-radius: 10px; background: var(--cream); }
+    .rtb.needs { border: 2px solid var(--accent); background: linear-gradient(135deg, #FEF9EE 0%, var(--white) 60%); }
+    .rtb-t { font-weight: 700; color: var(--navy); font-size: 14px; }
+    .rtb-s { font-size: 12.5px; color: var(--ink-light); margin: 3px 0 10px; line-height: 1.45; }
+    .rtb-row { display: flex; align-items: center; gap: 10px; }
+    .rtb-row input { width: 120px; padding: 10px 12px; border: 2px solid var(--cream-dark); border-radius: var(--radius-sm); font-family: inherit; font-size: 17px; font-weight: 600; color: var(--navy); background: var(--white); }
+    .rtb.needs .rtb-row input { border-color: var(--accent); }
+    .rtb-row input:focus { outline: none; border-color: var(--navy); }
+    .rtb-msg { font-size: 13px; color: var(--ink-faint); }
     .round-h { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 22px; color: var(--ink); margin: 22px 0 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .round-h small { font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--ink-faint); }
     .games { display: flex; flex-direction: column; gap: 14px; }
@@ -91,7 +100,7 @@
   <div class="page-header">
     <h1>Round Picks</h1>
   </div>
-  <p class="intro"><strong>First round:</strong> your bracket picks are filled in for you. You can switch one here before kickoff if you change your mind; your bracket stays the same. <strong>Quarterfinals, semifinals and the title game:</strong> pick the winner of each real matchup here before it kicks off, even if your bracket team made it. <strong>Required for everyone.</strong> Round picks break bracket ties, and the most correct round picks wins its own prize.</p>
+  <p class="intro"><strong>First round:</strong> your bracket picks are filled in for you. You can switch one here before kickoff if you change your mind; your bracket stays the same. <strong>Quarterfinals, semifinals and the title game:</strong> pick the winner of each real matchup here before it kicks off, even if your bracket team made it. With the title game, you’ll also guess its total points (the round-picks prize tiebreaker). <strong>Required for everyone.</strong> Round picks break bracket ties, and the most correct round picks wins its own prize.</p>
 
   <div class="chips" id="chips"></div>
   <div id="missingBanner"></div>
@@ -100,9 +109,9 @@
 </div>
 
 <script type="module">
-  import { db, requireMember, initNav, esc, toast, formatET, readCache, writeCache, cachedUid, isBracketRound, setNavBadge,
+  import { db, requireMember, initNav, esc, toast, formatET, readCache, writeCache, cachedUid, isBracketRound, setNavBadge, titleGuessOpen,
            ROUNDS, GAME_DEFS, GAME_BY_KEY, logoUrl, teamsById, fetchEspn, mergeEspn, gameState,
-           syncResultsFromEspn } from './app.js?v=20261210f';
+           syncResultsFromEspn } from './app.js?v=20261210g';
   import { ref, get, set } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -113,6 +122,8 @@
   let myPicks = {};         // gameKey → teamId
   let bracketPicks = {};    // my bracket, for a "your bracket says…" hint
   let crowd = {};           // gameKey → { uid: teamId } (only after kickoff)
+  let myTb = null;          // my title-game total-points guess (round-picks prize tiebreaker)
+  let tbTimer = null;
   let pollTimer = null;
 
   // Effective pick: first round comes from the bracket, later rounds from round picks
@@ -216,6 +227,47 @@
     return '';
   }
 
+  // ── Round-picks prize tiebreaker: title-game total points ────────────
+  function titleGuessHtml() {
+    const f = games.f || {};
+    const st = gameState(f);
+    const actual = st === 'final' && f.homeScore != null && f.awayScore != null ? parseInt(f.homeScore, 10) + parseInt(f.awayScore, 10) : null;
+    const head = '<div class="rtb-t">🎯 Round-picks tiebreaker</div><div class="rtb-s">Guess the <strong>total combined points</strong> in the title game. Breaks ties for the round-picks prize (separate from your bracket guess).</div>';
+    if (live && titleGuessOpen(dbGames.f)) {
+      return `<div class="rtb${myTb == null ? ' needs' : ''}" id="rtbBox">${head}
+        <div class="rtb-row"><input type="number" inputmode="numeric" min="0" max="300" step="1" id="rtbInput" placeholder="e.g. 52" value="${myTb ?? ''}" /><span id="rtbMsg" class="rtb-msg">${myTb != null ? '<span class="saved-note">✓ Saved</span>' : ''}</span></div></div>`;
+    }
+    if (st === 'upcoming') return `<div class="rtb">${head}<div class="rtb-s" style="margin:0">Opens here once the title-game matchup is set.</div></div>`;
+    return `<div class="rtb">${head}<div class="rtb-s" style="margin:0">Your guess: <strong>${myTb ?? 'none'}</strong>${actual != null && myTb != null ? ` · actual: <strong>${actual}</strong> (off by ${Math.abs(myTb - actual)})` : ''}</div></div>`;
+  }
+
+  function wireTitleGuess() {
+    const input = $('rtbInput');
+    if (!input) return;
+    const commit = async () => {
+      const raw = input.value.trim();
+      const val = raw === '' ? null : parseInt(raw, 10);
+      const msg = $('rtbMsg');
+      if (val != null && (isNaN(val) || val < 0 || val > 300)) { msg.textContent = 'Enter 0–300.'; return; }
+      if (val === myTb) return;
+      msg.textContent = 'Saving…';
+      try {
+        await set(ref(db, `roundTiebreak/${me.uid}`), val);
+        myTb = val;
+        msg.innerHTML = val == null ? '' : '<span class="saved-note">✓ Saved</span>';
+        $('rtbBox')?.classList.toggle('needs', val == null);
+        const needTb = titleGuessOpen(dbGames.f) && myTb == null;
+        const open = GAME_DEFS.filter(d => canPick(d.key) && !pickOf(d.key)).length;
+        setNavBadge('rounds', open + (needTb ? 1 : 0));
+      } catch (e) {
+        console.error(e);
+        msg.textContent = 'Couldn’t save — try again.';
+      }
+    };
+    input.addEventListener('input', () => { clearTimeout(tbTimer); tbTimer = setTimeout(commit, 700); });
+    input.addEventListener('blur', () => { clearTimeout(tbTimer); commit(); });
+  }
+
   function render() {
     const defsSorted = [...GAME_DEFS].sort((a, b) => (games[a.key]?.startMs || 0) - (games[b.key]?.startMs || 0));
 
@@ -230,11 +282,14 @@
 
     // Missing-picks banner (open matchups with no pick)
     const open = defsSorted.filter(d => canPick(d.key) && !pickOf(d.key));
-    if (live) setNavBadge('rounds', open.length);
-    $('missingBanner').innerHTML = open.length ? `
+    const needTb = live && titleGuessOpen(dbGames.f) && myTb == null;
+    if (live) setNavBadge('rounds', open.length + (needTb ? 1 : 0));
+    const nNeed = open.length + (needTb ? 1 : 0);
+    $('missingBanner').innerHTML = nNeed ? `
       <div class="missing"><span class="ic">⚠️</span><div>
-        <div class="t">${open.length} game${open.length > 1 ? 's' : ''} still need${open.length > 1 ? '' : 's'} your pick</div>
+        <div class="t">${nNeed} pick${nNeed > 1 ? 's' : ''} still needed</div>
         ${open.map(d => { const g = games[d.key]; return `<div class="row"><a href="#m-${d.key}" data-jump="${d.key}">${esc(byId[g.awayId]?.school || '')} vs ${esc(byId[g.homeId]?.school || '')}</a> — locks ${esc(formatET(g.startMs))}</div>`; }).join('')}
+        ${needTb ? `<div class="row"><a href="#m-f" data-jump="f">Title game total-points guess</a> — locks ${esc(formatET(dbGames.f.startMs))}</div>` : ''}
       </div></div>` : allSetHtml(defsSorted);
 
     let html = '';
@@ -263,11 +318,13 @@
               ${g.homeId ? teamBtn(def.key, g.homeId) : tbdLine(def, 'home')}
             </div>
             ${foot ? `<div class="m-foot">${foot}</div>` : ''}
+            ${def.key === 'f' ? titleGuessHtml() : ''}
           </div>`;
       }
       html += '</div>';
     }
     $('content').innerHTML = html;
+    wireTitleGuess();
   }
 
   // ── Events ───────────────────────────────────────────────────────────
@@ -331,7 +388,7 @@
     initNav({ activePage: 'rounds.html', isAdmin, userName: member.displayName || user.email });
     if (data?.__error) { $('content').innerHTML = `<div class="state-box">Could not load games: ${esc(data.__error.message)}</div>`; return; }
 
-    teams = data.teams; dbGames = data.games; myPicks = data.myPicks; bracketPicks = data.bracketPicks;
+    teams = data.teams; dbGames = data.games; myPicks = data.myPicks; bracketPicks = data.bracketPicks; myTb = data.myTb;
     live = true;
     writeCache({ teams, games: dbGames, roundPicks: { uid: user.uid, picks: myPicks } });
     recompute();
@@ -347,11 +404,12 @@
     refreshEspn(isAdmin);
     pollTimer = setInterval(() => {
       if (GAME_DEFS.some(d => gameState(games[d.key]) === 'live')) refreshEspn(isAdmin);
-      else render(); // flips cards to "locked" when kickoff passes
+      else if (document.activeElement?.id !== 'rtbInput') render(); // flips cards to "locked" when kickoff passes
     }, 2 * 60 * 1000);
   }, {
     load: async (user) => {
-      const [tSnap, gSnap, bSnap, ...pickSnaps] = await Promise.all([
+      const [tbSnap, tSnap, gSnap, bSnap, ...pickSnaps] = await Promise.all([
+        get(ref(db, `roundTiebreak/${user.uid}`)),
         get(ref(db, 'teams')),
         get(ref(db, 'games')),
         get(ref(db, `brackets/${user.uid}/picks`)),
@@ -364,6 +422,7 @@
         games: gSnap.exists() ? gSnap.val() : {},
         bracketPicks: bSnap.exists() ? bSnap.val() : {},
         myPicks,
+        myTb: tbSnap.exists() ? tbSnap.val() : null,
       };
     },
   });
