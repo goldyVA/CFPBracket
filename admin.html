@@ -8,14 +8,29 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210g" />
+  <link rel="stylesheet" href="style.css?v=20261210h" />
   <style>
-    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
-    .settings-row:last-child { border-bottom: none; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; flex-wrap: wrap; }
     .settings-label { font-size: 14px; font-weight: 600; }
-    .settings-sub   { font-size: 12.5px; color: var(--ink-faint); margin-top: 3px; line-height: 1.45; max-width: 460px; }
+    .settings-sub   { font-size: 12.5px; color: var(--ink-faint); margin-top: 3px; line-height: 1.45; max-width: 480px; }
     .settings-control { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+    /* Sign-up switch */
+    .reg-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-radius: var(--radius); border: 1.5px solid var(--cream-dark); background: var(--white); margin-bottom: 12px; box-shadow: var(--shadow-sm); }
+    .reg-card.open   { border-color: #A8D5B5; background: #F4FBF6; }
+    .reg-card.closed { border-color: #F0C4C0; background: #FDF5F4; }
+    .reg-info { display: flex; align-items: center; gap: 12px; }
+    .reg-icon { font-size: 26px; }
+    .reg-title { font-size: 15px; font-weight: 700; }
+    .reg-sub { font-size: 12.5px; color: var(--ink-faint); margin-top: 2px; }
+    .toggle { position: relative; width: 52px; height: 28px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider { position: absolute; inset: 0; background: var(--cream-dark); border-radius: 100px; cursor: pointer; transition: background .2s; }
+    .toggle-slider::before { content: ''; position: absolute; width: 20px; height: 20px; left: 4px; top: 4px; background: var(--white); border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .toggle input:checked + .toggle-slider { background: var(--green); }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(24px); }
+
+    /* Members */
     .member-row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
     .member-row:last-child { border-bottom: none; }
     .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--navy); color: var(--white); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; flex-shrink: 0; }
@@ -25,18 +40,23 @@
     .member-email { font-size: 12px; color: var(--ink-faint); margin-top: 2px; word-break: break-all; }
     .member-meta  { font-size: 12px; color: var(--ink-faint); }
     .row-actions  { display: flex; gap: 6px; }
-    .count-chip { font-size: 13px; color: var(--ink-faint); }
+    .count-chip { font-size: 13px; color: var(--ink-faint); font-family: 'DM Sans', sans-serif; }
 
+    /* Read-only tables */
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .setup-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
-    .setup-table th { text-align: left; padding: 9px 10px; background: var(--cream); border-bottom: 1.5px solid var(--cream-dark); font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
-    .setup-table td { padding: 6px 10px; border-bottom: 1px solid var(--cream-dark); vertical-align: middle; }
-    .setup-table tr:last-child td { border-bottom: none; }
-    .setup-table .input { font-size: 14px; padding: 7px 9px; width: 100%; }
-    .setup-table .seed { font-weight: 700; color: var(--navy); font-size: 15px; text-align: center; width: 40px; }
-    .setup-table .logo { width: 30px; height: 30px; object-fit: contain; display: block; }
+    .ro-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 560px; }
+    .ro-table th { text-align: left; padding: 9px 12px; background: var(--cream); border-bottom: 1.5px solid var(--cream-dark); font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+    .ro-table td { padding: 9px 12px; border-bottom: 1px solid var(--cream-dark); vertical-align: middle; }
+    .ro-table tr:last-child td { border-bottom: none; }
+    .ro-table .seed { font-weight: 700; color: var(--navy); text-align: center; width: 40px; }
+    .ro-table .logo { width: 26px; height: 26px; object-fit: contain; display: block; }
+    .team-cell { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .team-cell img { width: 22px; height: 22px; object-fit: contain; }
+    .team-cell.won { font-weight: 700; }
+    .score { font-family: 'DM Serif Display', serif; font-size: 17px; }
     .game-label { font-weight: 600; white-space: nowrap; }
-    .game-label small { display: block; font-weight: 400; color: var(--ink-faint); }
+    .game-label small { display: block; font-weight: 400; color: var(--ink-faint); font-size: 12px; }
+    .note { font-size: 12.5px; color: var(--ink-faint); line-height: 1.5; }
 
     @media (max-width: 600px) {
       .member-row { align-items: flex-start; }
@@ -44,7 +64,6 @@
     }
   </style>
   <script>
-    // Show any loading error on screen instead of failing silently
     (function () {
       function show(msg) {
         var el = document.getElementById('loadErr');
@@ -65,75 +84,45 @@
 <div class="page-body">
   <div class="page-header">
     <h1>Admin</h1>
-    <p>Bracket setup, lock time and members. Results entry comes next.</p>
+    <p>Members, sign-ups, bracket lock, and results from ESPN.</p>
   </div>
 
-  <!-- ── Bracket setup ── -->
+  <!-- ── Members ── -->
   <div class="section">
     <div class="section-header">
-      <span class="section-title">Bracket Setup</span>
-      <span id="setupSavedPill"></span>
-    </div>
-    <div class="card card-pad" style="margin-bottom:12px">
-      <div class="settings-sub" style="max-width:none;margin:0 0 12px">
-        Pre-filled with the bracket announced Dec 6. Tap <strong>Check against ESPN</strong> to confirm team IDs and kickoff times from ESPN's live data, look over the logos, then tap <strong>Save bracket</strong>. Every logo should show the right school. A blank logo means the ESPN ID is wrong.
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-ghost" id="espnCheckBtn">🔄 Check against ESPN</button>
-        <button class="btn btn-navy" id="saveBracketBtn">💾 Save bracket</button>
-      </div>
-      <div class="msg" id="espnMsg" style="margin-top:12px;white-space:pre-line"></div>
-    </div>
-
-    <div class="card" style="margin-bottom:12px">
-      <div class="table-wrap">
-        <table class="setup-table">
-          <thead><tr><th>Seed</th><th></th><th>Team name</th><th>Short</th><th>Record</th><th>ESPN ID</th></tr></thead>
-          <tbody id="teamsBody"></tbody>
-        </table>
+      <span class="section-title">Members <span class="count-chip" id="memberCount"></span></span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="copyEmailsBtn">📋 Copy all emails</button>
+        <button class="btn btn-ghost btn-sm" id="copyIncompleteBtn">📋 Emails: bracket not done</button>
       </div>
     </div>
 
-    <div class="card">
-      <div class="table-wrap">
-        <table class="setup-table">
-          <thead><tr><th>Game</th><th>Bowl / site</th><th>Kickoff (ET)</th></tr></thead>
-          <tbody id="gamesBody"></tbody>
-        </table>
+    <div class="reg-card" id="regCard">
+      <div class="reg-info">
+        <span class="reg-icon" id="regIcon">⏳</span>
+        <div>
+          <div class="reg-title" id="regTitle">Loading…</div>
+          <div class="reg-sub" id="regSub"></div>
+        </div>
       </div>
+      <label class="toggle" title="Turn new sign-ups on or off">
+        <input type="checkbox" id="regToggle" disabled />
+        <span class="toggle-slider"></span>
+      </label>
     </div>
+
+    <div class="card" id="membersList"><div class="state-box"><div class="spinner"></div></div></div>
+    <div class="note" style="margin-top:8px">Members can’t change their own names. Only you can, with <strong>Rename</strong>.</div>
   </div>
 
-  <!-- ── Results ── -->
-  <div class="section">
-    <div class="section-header">
-      <span class="section-title">Results</span>
-      <button class="btn btn-navy btn-sm" id="syncBtn">🔄 Sync results from ESPN</button>
-    </div>
-    <div class="card card-pad" style="margin-bottom:12px">
-      <div class="settings-sub" style="max-width:none;margin:0">
-        Results come from ESPN. Every time you (the admin) open the Admin page, Round Picks or the Leaderboard, your browser checks ESPN and saves new results automatically. ESPN blocks Google's servers, so this has to run in your browser. Members always see live ESPN scores either way. If ESPN is wrong or slow, type the score, pick the winner and tap <strong>Save</strong>. A hand-entered result is marked <span class="pill pill-gold">manual</span> and ESPN never overwrites it until you tap <strong>Clear</strong>.
-      </div>
-      <div class="msg" id="syncMsg" style="margin-top:12px;white-space:pre-line"></div>
-    </div>
-    <div class="card">
-      <div class="table-wrap">
-        <table class="setup-table">
-          <thead><tr><th>Game</th><th>Away</th><th>Home</th><th>Winner</th><th></th></tr></thead>
-          <tbody id="resultsBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── Settings ── -->
+  <!-- ── Bracket lock ── -->
   <div class="section">
     <div class="section-header"><span class="section-title">Bracket Lock</span></div>
     <div class="card">
       <div class="settings-row">
         <div>
           <div class="settings-label">Lock time (Eastern)</div>
-          <div class="settings-sub">Brackets can be edited until this moment, then they lock and everyone's picks become visible. The database itself enforces this. Until a lock time is saved, nobody can save a bracket.</div>
+          <div class="settings-sub">Brackets can be edited until this moment, then they lock and everyone’s picks become visible. The database itself enforces this.</div>
           <div class="settings-sub" id="lockStatus" style="font-weight:600;margin-top:8px"></div>
         </div>
         <div class="settings-control">
@@ -145,307 +134,111 @@
     </div>
   </div>
 
-  <!-- ── Members ── -->
+  <!-- ── Results (read-only, from ESPN) ── -->
   <div class="section">
     <div class="section-header">
-      <span class="section-title">Members <span class="count-chip" id="memberCount"></span></span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="copyEmailsBtn">📋 Copy all emails</button><button class="btn btn-ghost btn-sm" id="copyIncompleteBtn">📋 Emails: bracket not done</button></div>
+      <span class="section-title">Results <span class="count-chip">from ESPN</span></span>
+      <button class="btn btn-navy btn-sm" id="syncBtn">🔄 Sync from ESPN</button>
     </div>
-    <div class="card" id="membersList"><div class="state-box"><div class="spinner"></div></div></div>
+    <div class="note" style="margin-bottom:10px">Scores, winners and kickoff times all come from ESPN and can’t be edited here. Your browser saves new results automatically whenever you open Admin, Round Picks or the Leaderboard. That also opens the next round’s round picks. Members see live ESPN scores on their own.</div>
+    <div class="msg" id="syncMsg" style="margin-bottom:10px;white-space:pre-line"></div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="ro-table">
+          <thead><tr><th>Game</th><th>Away</th><th></th><th>Home</th><th></th><th>Status</th></tr></thead>
+          <tbody id="resultsBody"><tr><td colspan="6"><div class="state-box"><div class="spinner"></div></div></td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Teams (read-only, from ESPN) ── -->
+  <div class="section">
+    <div class="section-header"><span class="section-title">Teams <span class="count-chip">from ESPN</span></span></div>
+    <div class="card">
+      <div class="table-wrap">
+        <table class="ro-table">
+          <thead><tr><th>Seed</th><th></th><th>Team</th><th>Record</th><th>ESPN ID</th></tr></thead>
+          <tbody id="teamsBody"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 
 <script type="module">
   import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET,
-           GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, ESPN_POSTSEASON_URL, logoUrl, participants,
-           teamsById, gameState, syncResultsFromEspn, isBracketRound } from './app.js?v=20261210g';
+           GAME_DEFS, logoUrl, teamsById, gameState, syncResultsFromEspn, isBracketRound } from './app.js?v=20261210h';
   import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
   let me = null;
-  let members = [];   // [{uid, displayName, email, joinedAt, bracket}]
+  let members = [];
+  let games = {}, teams = {}, byId = {};
 
-  // ── Bracket setup ────────────────────────────────────────────────────
-  let teams = {};     // seed → {school, name, abbrev, id, record}
-  let sched = {};     // gameKey → {startMs, bowl, espnId}
-  const roundName = Object.fromEntries(ROUNDS.map(r => [r.key, r.name]));
-
-  async function loadSetup() {
-    const [tSnap, gSnap] = await Promise.all([get(ref(db, 'teams')), get(ref(db, 'games'))]);
-    const dbTeams = tSnap.exists() ? tSnap.val() : null;
-    const dbGames = gSnap.exists() ? gSnap.val() : {};
-    teams = {};
-    for (let s = 1; s <= 12; s++) teams[s] = { ...DEFAULT_TEAMS[s], ...(dbTeams?.[s] || {}) };
-    sched = {};
-    for (const def of GAME_DEFS) {
-      const g = dbGames[def.key] || {};
-      sched[def.key] = {
-        startMs: g.startMs || etInputToMs(DEFAULT_SCHEDULE[def.key].et),
-        bowl:    g.bowl    || DEFAULT_SCHEDULE[def.key].bowl,
-        espnId:  g.espnId  || DEFAULT_SCHEDULE[def.key].espnId || '',
-      };
-    }
-    $('setupSavedPill').innerHTML = dbTeams
-      ? '<span class="pill pill-green">Saved in database</span>'
-      : '<span class="pill pill-gold">Not saved yet</span>';
-    renderTeams();
-    renderGames();
+  // ── Sign-up switch ───────────────────────────────────────────────────
+  function paintReg(open) {
+    $('regCard').className = `reg-card ${open ? 'open' : 'closed'}`;
+    $('regIcon').textContent = open ? '🟢' : '🔒';
+    $('regTitle').textContent = open ? 'New sign-ups: open' : 'New sign-ups: closed';
+    $('regSub').textContent = open ? 'Anyone with the link can create an account and join.' : 'Nobody new can join. Existing members are unaffected.';
+    $('regToggle').checked = open;
+    $('regToggle').disabled = false;
   }
-
-  function renderTeams() {
-    $('teamsBody').innerHTML = Object.entries(teams).map(([seed, t]) => `
-      <tr>
-        <td class="seed">${seed}</td>
-        <td><img class="logo" id="logo-${seed}" src="${logoUrl(t.id)}" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'" /></td>
-        <td><input class="input" data-seed="${seed}" data-field="name" value="${esc(t.name)}" /></td>
-        <td><input class="input" data-seed="${seed}" data-field="abbrev" value="${esc(t.abbrev)}" style="width:80px" /></td>
-        <td><input class="input" data-seed="${seed}" data-field="record" value="${esc(t.record)}" style="width:80px" /></td>
-        <td><input class="input" data-seed="${seed}" data-field="id" value="${esc(t.id)}" inputmode="numeric" style="width:90px" /></td>
-      </tr>`).join('');
+  async function loadReg() {
+    const snap = await get(ref(db, 'settings/registrationOpen'));
+    paintReg(!snap.exists() || snap.val() !== false);   // open unless turned off
   }
-
-  $('teamsBody').addEventListener('input', e => {
-    const el = e.target.closest('input[data-seed]');
-    if (!el) return;
-    teams[el.dataset.seed][el.dataset.field] = el.value.trim();
-    if (el.dataset.field === 'id') $(`logo-${el.dataset.seed}`).src = logoUrl(el.value.trim());
-    renderGames();
-  });
-
-  function slotText(slot) {
-    if (slot.seed) return `#${slot.seed} ${teams[slot.seed]?.school || teams[slot.seed]?.name || '?'}`;
-    const src = GAME_BY_KEY[slot.from];
-    if (src.round === 'R1') return `#${src.home.seed}/#${src.away.seed} winner`;
-    return `${(sched[slot.from]?.bowl || slot.from).split(' ·')[0]} winner`;
-  }
-
-  function renderGames() {
-    // keep focus-friendly: only rebuild labels if rows exist
-    const body = $('gamesBody');
-    if (body.children.length === GAME_DEFS.length) {
-      GAME_DEFS.forEach((def, i) => {
-        body.children[i].querySelector('.game-label').innerHTML =
-          `${esc(slotText(def.away))} vs ${esc(slotText(def.home))}<small>${roundName[def.round]}</small>`;
-      });
-      return;
-    }
-    body.innerHTML = GAME_DEFS.map(def => `
-      <tr>
-        <td class="game-label">${esc(slotText(def.away))} vs ${esc(slotText(def.home))}<small>${roundName[def.round]}</small></td>
-        <td><input class="input" data-game="${def.key}" data-field="bowl" value="${esc(sched[def.key].bowl)}" /></td>
-        <td><input class="input" type="datetime-local" data-game="${def.key}" data-field="et" value="${msToEtInput(sched[def.key].startMs)}" /></td>
-      </tr>`).join('');
-  }
-
-  $('gamesBody').addEventListener('input', e => {
-    const el = e.target.closest('input[data-game]');
-    if (!el) return;
-    const s = sched[el.dataset.game];
-    if (el.dataset.field === 'bowl') { s.bowl = el.value; renderGames(); }
-    if (el.dataset.field === 'et')   s.startMs = etInputToMs(el.value);
-  });
-
-  // ── Check against ESPN (runs in your browser — ESPN blocks servers) ──
-  $('espnCheckBtn').addEventListener('click', async () => {
-    const btn = $('espnCheckBtn');
-    btn.disabled = true; btn.textContent = 'Checking…';
-    const msg = $('espnMsg');
-    const lines = [];
+  $('regToggle').addEventListener('change', async e => {
+    const open = e.target.checked;
+    if (!open && !confirm('Turn off new sign-ups? Nobody new will be able to join until you turn it back on.')) { e.target.checked = true; return; }
     try {
-      const res = await fetch(ESPN_POSTSEASON_URL);
-      if (!res.ok) throw new Error(`ESPN answered with error ${res.status}.`);
-      const data = await res.json();
-      const events = data?.events || [];
-      if (!events.length) throw new Error('ESPN returned no postseason games for those dates.');
-
-      const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const seedFor = team => {
-        if (!team) return null;
-        for (const [seed, t] of Object.entries(teams)) {
-          if (norm(t.school) && norm(t.school) === norm(team.location)) return +seed;
-          if (norm(t.name) === norm(team.displayName)) return +seed;
-        }
-        return null;
-      };
-      const teamChanges = {};
-      const gameChanges = [];
-
-      for (const ev of events) {
-        const comp = ev.competitions?.[0];
-        if (!comp) continue;
-        const cs = comp.competitors || [];
-        const headline = (comp.notes || []).map(n => n.headline || '').join(' ') + ' ' + (ev.name || '');
-        const isCFP = /playoff|national championship/i.test(headline);
-        const seeds = cs.map(c => seedFor(c.team));
-
-        // Team IDs: only trust matches from CFP games or games between two bracket teams
-        if (isCFP || seeds.every(Boolean)) {
-          cs.forEach((c, i) => {
-            const s = seeds[i];
-            if (s && c.team?.id && String(c.team.id) !== String(teams[s].id)) teamChanges[s] = String(c.team.id);
-          });
-        }
-
-        // Which bracket game is this?
-        let key = null;
-        if (seeds.every(Boolean)) {
-          key = GAME_DEFS.find(d => d.round === 'R1' && [d.home.seed, d.away.seed].sort().join() === [...seeds].sort().join())?.key || null;
-        }
-        if (!key && isCFP) {
-          const text = norm(headline + ' ' + (comp.venue?.fullName || ''));
-          key = GAME_DEFS.find(d => d.round !== 'R1' && text.includes(norm(sched[d.key].bowl.split(' ·')[0])))?.key || null;
-          if (!key && /national championship/i.test(headline)) key = 'f';
-        }
-        if (!key) continue;
-
-        const startMs = Date.parse(comp.date || ev.date);
-        const s = sched[key];
-        if (startMs && startMs !== s.startMs) gameChanges.push(`${s.bowl}: kickoff ${formatET(s.startMs)} → ${formatET(startMs)}`);
-        if (startMs) s.startMs = startMs;
-        s.espnId = String(ev.id);
-      }
-
-      for (const [seed, id] of Object.entries(teamChanges)) {
-        lines.push(`#${seed} ${teams[seed].school}: ESPN ID ${teams[seed].id} → ${id}`);
-        teams[seed].id = id;
-      }
-      lines.push(...gameChanges);
-      const found = Object.values(sched).filter(s => s.espnId).length;
-      lines.unshift(`Matched ${found} of 11 games on ESPN.`);
-      if (lines.length === 1) lines.push('Everything already matched ESPN. ✅');
-      lines.push('Nothing is saved until you tap “Save bracket”.');
-      msg.textContent = lines.join('\n');
-      msg.className = 'msg info show';
-      $('gamesBody').innerHTML = '';
-      renderTeams(); renderGames();
-    } catch (e) {
-      console.error(e);
-      msg.textContent = `Couldn't check ESPN: ${e.message}\nThe pre-filled values are still fine to save. You can check again later.`;
-      msg.className = 'msg warn show';
-    } finally {
-      btn.disabled = false; btn.textContent = '🔄 Check against ESPN';
-    }
-  });
-
-  // ── Save bracket ─────────────────────────────────────────────────────
-  $('saveBracketBtn').addEventListener('click', async () => {
-    for (const [seed, t] of Object.entries(teams)) {
-      if (!t.name || !t.id) { toast(`Seed #${seed} needs a name and an ESPN ID.`, 'error'); return; }
-    }
-    for (const def of GAME_DEFS) {
-      if (!sched[def.key].startMs) { toast(`Every game needs a kickoff time (${sched[def.key].bowl}).`, 'error'); return; }
-    }
-    const updates = {};
-    for (const [seed, t] of Object.entries(teams)) {
-      updates[`teams/${seed}`] = {
-        school: t.school || t.name, name: t.name, abbrev: t.abbrev || t.school || t.name,
-        id: String(t.id), record: t.record || '',
-      };
-    }
-    const teamsForSlots = Object.fromEntries(Object.entries(updates).map(([k, v]) => [k.split('/')[1], v]));
-    for (const def of GAME_DEFS) {
-      const s = sched[def.key];
-      updates[`games/${def.key}/round`]   = def.round;
-      updates[`games/${def.key}/bowl`]    = s.bowl || '';
-      updates[`games/${def.key}/startMs`] = s.startMs;
-      if (s.espnId) updates[`games/${def.key}/espnId`] = s.espnId;
-      // Fill in the teams we already know (seeded slots). Later-round teams
-      // get filled in automatically as results come in.
-      if (def.home.seed) updates[`games/${def.key}/homeId`] = slotTeamFromSeed(def.home.seed);
-      if (def.away.seed) updates[`games/${def.key}/awayId`] = slotTeamFromSeed(def.away.seed);
-    }
-    function slotTeamFromSeed(seed) { return String(teamsForSlots[seed].id); }
-
-    try {
-      await update(ref(db), updates);
-      $('setupSavedPill').innerHTML = '<span class="pill pill-green">Saved in database</span>';
-      toast('✅ Bracket saved');
-    } catch (e) {
-      console.error(e);
-      toast('Save failed: ' + e.message, 'error');
-    }
-  });
-
-  $('lockToFirstBtn').addEventListener('click', () => {
-    const first = Math.min(...GAME_DEFS.filter(d => d.round === 'R1').map(d => sched[d.key].startMs).filter(Boolean));
-    if (!isFinite(first)) { toast('No first-round kickoff times yet.', 'error'); return; }
-    $('lockInput').value = msToEtInput(first);
-    toast(`Filled in ${formatET(first)} — tap Save to apply.`);
-  });
-
-  // ── Lock time ────────────────────────────────────────────────────────
-  function renderLockStatus(lockTime) {
-    const el = $('lockStatus');
-    if (!lockTime) { el.innerHTML = '<span style="color:var(--red)">⚠️ No lock time set — brackets can’t be saved yet.</span>'; return; }
-    const locked = Date.now() >= lockTime;
-    el.innerHTML = locked
-      ? `🔒 Locked since ${esc(formatET(lockTime))}`
-      : `<span style="color:var(--green)">🟢 Open — locks ${esc(formatET(lockTime))}</span>`;
-  }
-
-  async function loadLock() {
-    const snap = await get(ref(db, 'settings/lockTime'));
-    const lockTime = snap.exists() ? snap.val() : null;
-    $('lockInput').value = msToEtInput(lockTime);
-    renderLockStatus(lockTime);
-  }
-
-  $('saveLockBtn').addEventListener('click', async () => {
-    const ms = etInputToMs($('lockInput').value);
-    if (!ms) { toast('Pick a date and time first.', 'error'); return; }
-    if (!confirm(`Set the bracket lock to ${formatET(ms)}?`)) return;
-    try {
-      await set(ref(db, 'settings/lockTime'), ms);
-      renderLockStatus(ms);
-      toast(`✅ Brackets lock ${formatET(ms)}`);
-    } catch (e) {
-      console.error(e);
-      toast('Could not save — are you signed in with Google as the admin?', 'error');
+      await set(ref(db, 'settings/registrationOpen'), open);
+      paintReg(open);
+      toast(open ? '🟢 New sign-ups are open' : '🔒 New sign-ups are closed');
+    } catch (err) {
+      console.error(err);
+      e.target.checked = !open;
+      toast('Could not change the setting.', 'error');
     }
   });
 
   // ── Members ──────────────────────────────────────────────────────────
-  function initials(name) {
-    return (name || '?').trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
-  }
-  function lastName(n) { const p = (n || '').trim().split(/\s+/); return (p[p.length - 1] || '').toLowerCase(); }
+  const initials = n => (n || '?').trim().split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2);
+  const lastName = n => { const p = (n || '').trim().split(/\s+/); return (p[p.length - 1] || '').toLowerCase(); };
+  const bracketDone = m => m.bracket?.picks && Object.keys(m.bracket.picks).length >= GAME_DEFS.length && m.bracket.tiebreak != null;
 
   async function loadMembers() {
-    const [mSnap, pSnap, bSnap] = await Promise.all([
-      get(ref(db, 'members')),
-      get(ref(db, 'private')),
-      get(ref(db, 'brackets')),
+    const [mSnap, pSnap, bSnap, ...rpSnaps] = await Promise.all([
+      get(ref(db, 'members')), get(ref(db, 'private')), get(ref(db, 'brackets')),
+      ...GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)),
     ]);
     const priv = pSnap.exists() ? pSnap.val() : {};
     const brk  = bSnap.exists() ? bSnap.val() : {};
-    // Round picks made per member (admin can read each game's picks)
-    // Round picks per member (first round: own round pick, or the bracket pick by default)
-    const rpSnaps = await Promise.all(GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)));
+    // Round picks made (first round: own round pick, or the bracket pick by default)
     const rpCount = {};
     GAME_DEFS.forEach((d, i) => {
       const who = new Set(rpSnaps[i]?.exists() ? Object.keys(rpSnaps[i].val()) : []);
       if (isBracketRound(d.key)) for (const [uid, b] of Object.entries(brk)) if (b?.picks?.[d.key]) who.add(uid);
       who.forEach(uid => { rpCount[uid] = (rpCount[uid] || 0) + 1; });
     });
-    if (mSnap.exists()) {
-      mSnap.forEach(c => {
-        members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });
-      });
-    }
+    members = [];
+    if (mSnap.exists()) mSnap.forEach(c => {
+      members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });
+    });
     members.sort((a, b) => (b.uid === me.uid) - (a.uid === me.uid) || lastName(a.displayName).localeCompare(lastName(b.displayName)));
     renderMembers();
   }
 
   function renderMembers() {
-    $('memberCount').textContent = `(${members.length})`;
+    const done = members.filter(bracketDone).length;
+    $('memberCount').textContent = `(${members.length} · ${done} bracket${done === 1 ? '' : 's'} complete)`;
     const list = $('membersList');
     if (!members.length) { list.innerHTML = '<div class="state-box">No members yet.</div>'; return; }
-
     list.innerHTML = members.map(m => {
       const picks = m.bracket?.picks ? Object.keys(m.bracket.picks).length : 0;
       const hasTb = m.bracket?.tiebreak != null;
-      const status = picks >= 11 && hasTb
-        ? '<span class="pill pill-green">Bracket complete</span>'
+      const status = bracketDone(m) ? '<span class="pill pill-green">Bracket complete</span>'
         : picks > 0 ? `<span class="pill pill-gold">${picks}/11 picked${hasTb ? '' : ' · no TB'}</span>`
         : '<span class="pill pill-grey">No bracket</span>';
       const isMe = m.uid === me.uid;
@@ -472,7 +265,6 @@
     if (!btn) return;
     const m = members.find(x => x.uid === btn.dataset.uid);
     if (!m) return;
-
     if (btn.dataset.act === 'rename') {
       const name = prompt('New display name:', m.displayName || '');
       if (name == null) return;
@@ -480,155 +272,137 @@
       if (!clean) { toast('Name can’t be empty.', 'error'); return; }
       try {
         await update(ref(db, `members/${m.uid}`), { displayName: clean });
-        m.displayName = clean;
-        renderMembers();
-        toast(`✅ Renamed to ${clean}`);
+        m.displayName = clean; renderMembers(); toast(`✅ Renamed to ${clean}`);
       } catch (err) { console.error(err); toast('Rename failed.', 'error'); }
     }
-
     if (btn.dataset.act === 'remove') {
-      if (!confirm(`Remove ${m.displayName}?\n\nThis deletes their member record and bracket. (Their round picks stay hidden from the leaderboard because they're no longer a member.) If they sign in again they'll rejoin with an empty bracket.`)) return;
+      if (!confirm(`Remove ${m.displayName}?\n\nThis deletes their member record, bracket and round picks. If sign-ups are open and they sign in again, they'd rejoin with an empty bracket.`)) return;
       try {
-        await Promise.all([
-          remove(ref(db, `members/${m.uid}`)),
-          remove(ref(db, `private/${m.uid}`)),
-          remove(ref(db, `brackets/${m.uid}`)),
-        ]);
-        members = members.filter(x => x.uid !== m.uid);
-        renderMembers();
-        toast(`${m.displayName} removed.`);
+        const upd = { [`members/${m.uid}`]: null, [`private/${m.uid}`]: null, [`brackets/${m.uid}`]: null, [`roundTiebreak/${m.uid}`]: null };
+        for (const d of GAME_DEFS) upd[`roundPicks/${d.key}/${m.uid}`] = null;
+        await update(ref(db), upd);
+        members = members.filter(x => x.uid !== m.uid); renderMembers(); toast(`${m.displayName} removed.`);
       } catch (err) { console.error(err); toast('Remove failed: ' + err.message, 'error'); }
     }
   });
 
-  $('copyEmailsBtn').addEventListener('click', async () => {
-    const emails = members.map(m => m.email).filter(Boolean).join('\r\n');
-    if (!emails) { toast('No emails to copy.', 'error'); return; }
-    try { await navigator.clipboard.writeText(emails); }
-    catch (e) {
-      const ta = document.createElement('textarea');
-      ta.value = emails; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); } catch (e2) { toast('Could not copy — select manually.', 'error'); }
-      ta.remove();
-    }
-    toast(`Copied ${members.filter(m => m.email).length} emails.`);
+  async function copyText(text, n, label) {
+    try { await navigator.clipboard.writeText(text); toast(`Copied ${n} ${label}.`); }
+    catch (e) { prompt('Copy these emails:', text.replace(/\r\n/g, ', ')); }
+  }
+  $('copyEmailsBtn').addEventListener('click', () => {
+    const list = members.filter(m => m.email);
+    if (!list.length) { toast('No emails to copy.', 'error'); return; }
+    copyText(list.map(m => m.email).join('\r\n'), list.length, `email${list.length > 1 ? 's' : ''}`);
+  });
+  $('copyIncompleteBtn').addEventListener('click', () => {
+    const list = members.filter(m => m.email && !bracketDone(m));
+    if (!list.length) { toast('Everyone has a complete bracket! 🎉'); return; }
+    copyText(list.map(m => m.email).join('\r\n'), list.length, `email${list.length > 1 ? 's' : ''} (bracket not done)`);
   });
 
-  // ── Results ──────────────────────────────────────────────────────────
-  let rGames = {}, rTeams = {}, rById = {};
-
-  async function loadResults() {
-    const [g, t] = await Promise.all([get(ref(db, 'games')), get(ref(db, 'teams'))]);
-    rGames = g.exists() ? g.val() : {};
-    rTeams = t.exists() ? t.val() : {};
-    rById = teamsById(rTeams);
-    renderResults();
+  // ── Lock time ────────────────────────────────────────────────────────
+  function renderLockStatus(lockTime) {
+    const el = $('lockStatus');
+    if (!lockTime) { el.innerHTML = '<span style="color:var(--red)">⚠️ No lock time set — brackets can’t be saved yet.</span>'; return; }
+    el.innerHTML = Date.now() >= lockTime
+      ? `🔒 Locked since ${esc(formatET(lockTime))}`
+      : `<span style="color:var(--green)">🟢 Open — locks ${esc(formatET(lockTime))}</span>`;
   }
+  async function loadLock() {
+    const snap = await get(ref(db, 'settings/lockTime'));
+    const lockTime = snap.exists() ? snap.val() : null;
+    $('lockInput').value = msToEtInput(lockTime);
+    renderLockStatus(lockTime);
+  }
+  $('saveLockBtn').addEventListener('click', async () => {
+    const ms = etInputToMs($('lockInput').value);
+    if (!ms) { toast('Pick a date and time first.', 'error'); return; }
+    if (!confirm(`Set the bracket lock to ${formatET(ms)}?`)) return;
+    try { await set(ref(db, 'settings/lockTime'), ms); renderLockStatus(ms); toast(`✅ Brackets lock ${formatET(ms)}`); }
+    catch (e) { console.error(e); toast('Could not save the lock time.', 'error'); }
+  });
+  $('lockToFirstBtn').addEventListener('click', () => {
+    const first = Math.min(...GAME_DEFS.filter(d => d.round === 'R1').map(d => games[d.key]?.startMs).filter(Boolean));
+    if (!isFinite(first)) { toast('No first-round kickoff times yet.', 'error'); return; }
+    $('lockInput').value = msToEtInput(first);
+    toast(`Filled in ${formatET(first)} — tap Save to apply.`);
+  });
+
+  // ── Results & teams (read-only) ──────────────────────────────────────
+  async function loadGamesTeams() {
+    const [g, t] = await Promise.all([get(ref(db, 'games')), get(ref(db, 'teams'))]);
+    games = g.exists() ? g.val() : {};
+    teams = t.exists() ? t.val() : {};
+    byId = teamsById(teams);
+    renderResults();
+    renderTeams();
+  }
+
+  const siteLabel = g => (g.bowl || '').startsWith('First Round · ') ? `First Round · ${g.bowl.slice(14)}` : (g.bowl || '').split(' ·')[0];
 
   function renderResults() {
     const body = $('resultsBody');
-    if (!Object.keys(rById).length) { body.innerHTML = '<tr><td colspan="5" style="color:var(--ink-faint)">Save the bracket first.</td></tr>'; return; }
-    const defs = [...GAME_DEFS].sort((a, b) => (rGames[a.key]?.startMs || 0) - (rGames[b.key]?.startMs || 0));
+    if (!Object.keys(byId).length) { body.innerHTML = '<tr><td colspan="6" class="note">No bracket saved yet.</td></tr>'; return; }
+    const defs = [...GAME_DEFS].sort((a, b) => (games[a.key]?.startMs || 0) - (games[b.key]?.startMs || 0));
     body.innerHTML = defs.map(def => {
-      const g = rGames[def.key] || {};
+      const g = games[def.key] || {};
       const st = gameState(g);
-      const label = (g.bowl || def.key).startsWith('First Round · ') ? `First Round · ${g.bowl.slice(14)}` : (g.bowl || def.key).split(' ·')[0];
-      const nm = id => id ? esc(rById[id]?.school || id) : '<span style="color:var(--ink-faint)">TBD</span>';
-      const ready = g.homeId && g.awayId;
-      const status = st === 'final' ? `<span class="pill pill-green">Final</span>${g.manual ? ' <span class="pill pill-gold">manual</span>' : ''}`
-                   : st === 'live' ? '<span class="pill pill-red">Live</span>' : `<span style="font-size:12px;color:var(--ink-faint)">${esc(formatET(g.startMs))}</span>`;
-      return `<tr data-key="${def.key}">
-        <td class="game-label">${esc(label)}<small>${status}</small></td>
-        <td>${nm(g.awayId)}<br><input class="input" data-f="awayScore" inputmode="numeric" style="width:70px;margin-top:4px" value="${g.awayScore ?? ''}" ${ready ? '' : 'disabled'} /></td>
-        <td>${nm(g.homeId)}<br><input class="input" data-f="homeScore" inputmode="numeric" style="width:70px;margin-top:4px" value="${g.homeScore ?? ''}" ${ready ? '' : 'disabled'} /></td>
-        <td><select class="input" data-f="winnerId" ${ready ? '' : 'disabled'}>
-              <option value="">—</option>
-              ${ready ? `<option value="${g.awayId}" ${g.winnerId === g.awayId ? 'selected' : ''}>${esc(rById[g.awayId]?.school || '')}</option>
-                         <option value="${g.homeId}" ${g.winnerId === g.homeId ? 'selected' : ''}>${esc(rById[g.homeId]?.school || '')}</option>` : ''}
-            </select></td>
-        <td style="white-space:nowrap">
-          <button class="btn btn-navy btn-sm" data-act="saveResult" ${ready ? '' : 'disabled'}>Save</button>
-          ${g.manual ? '<button class="btn btn-ghost btn-sm" data-act="clearResult">Clear</button>' : ''}
-        </td>
+      const team = id => id
+        ? `<span class="team-cell${g.winnerId === id ? ' won' : ''}"><img src="${logoUrl(id)}" alt="" onerror="this.style.visibility='hidden'" />${esc(byId[id]?.school || id)}${g.winnerId === id ? ' 🏆' : ''}</span>`
+        : '<span class="note">TBD</span>';
+      const sc = v => st !== 'upcoming' && v != null ? `<span class="score">${parseInt(v, 10)}</span>` : '';
+      const status = st === 'final' ? '<span class="pill pill-green">Final</span>'
+                   : st === 'live'  ? `<span class="pill pill-red">Live${g.detail ? ' · ' + esc(g.detail) : ''}</span>`
+                   : `<span class="note">${esc(formatET(g.startMs))}</span>`;
+      return `<tr>
+        <td class="game-label">${esc(siteLabel(g) || def.key)}</td>
+        <td>${team(g.awayId)}</td><td>${sc(g.awayScore)}</td>
+        <td>${team(g.homeId)}</td><td>${sc(g.homeScore)}</td>
+        <td>${status}</td>
       </tr>`;
     }).join('');
   }
 
+  function renderTeams() {
+    $('teamsBody').innerHTML = Object.entries(teams).sort((a, b) => a[0] - b[0]).map(([seed, t]) => `
+      <tr>
+        <td class="seed">${seed}</td>
+        <td><img class="logo" src="${logoUrl(t.id)}" alt="" onerror="this.style.visibility='hidden'" /></td>
+        <td>${esc(t.name)}</td>
+        <td>${esc(t.record || '')}</td>
+        <td class="note">${esc(t.id)}</td>
+      </tr>`).join('') || '<tr><td colspan="5" class="note">No teams saved yet.</td></tr>';
+  }
+
   async function runSync({ quiet = false } = {}) {
-    const msg = $('syncMsg');
-    const btn = $('syncBtn');
+    const msg = $('syncMsg'), btn = $('syncBtn');
     btn.disabled = true; btn.textContent = 'Syncing…';
     try {
       const res = await syncResultsFromEspn();
-      if (res.changes.length) {
-        msg.textContent = 'Saved from ESPN:\n' + res.changes.join('\n');
-        msg.className = 'msg info show';
-      } else if (!quiet) {
-        msg.textContent = res.wrote ? 'Scores updated from ESPN.' : 'Everything already matches ESPN. ✅';
-        msg.className = 'msg info show';
-      }
-      await loadResults();
+      if (res.changes.length) { msg.textContent = 'Saved from ESPN:\n' + res.changes.join('\n'); msg.className = 'msg info show'; }
+      else if (!quiet) { msg.textContent = res.wrote ? 'Scores updated from ESPN.' : 'Everything already matches ESPN. ✅'; msg.className = 'msg info show'; }
+      await loadGamesTeams();
     } catch (e) {
       console.error(e);
-      { msg.textContent = `Couldn't sync from ESPN: ${e.message}. You can enter results by hand below.`; msg.className = 'msg warn show'; }
+      msg.textContent = `Couldn't reach ESPN: ${e.message}. Try again in a few minutes.`;
+      msg.className = 'msg warn show';
     } finally {
-      btn.disabled = false; btn.textContent = '🔄 Sync results from ESPN';
+      btn.disabled = false; btn.textContent = '🔄 Sync from ESPN';
     }
   }
   $('syncBtn').addEventListener('click', () => runSync());
-
-  $('resultsBody').addEventListener('click', async e => {
-    const btn = e.target.closest('button[data-act]');
-    if (!btn) return;
-    const tr = btn.closest('tr');
-    const key = tr.dataset.key;
-    const g = rGames[key] || {};
-    if (btn.dataset.act === 'saveResult') {
-      const as = tr.querySelector('[data-f="awayScore"]').value.trim();
-      const hs = tr.querySelector('[data-f="homeScore"]').value.trim();
-      const w  = tr.querySelector('[data-f="winnerId"]').value;
-      const a = as === '' ? null : parseInt(as, 10), h = hs === '' ? null : parseInt(hs, 10);
-      if ((as !== '' && isNaN(a)) || (hs !== '' && isNaN(h))) { toast('Scores must be numbers.', 'error'); return; }
-      if (!w) { toast('Pick the winner.', 'error'); return; }
-      if (a != null && h != null && ((w === g.homeId && h <= a) || (w === g.awayId && a <= h))) {
-        if (!confirm('The winner you picked has the lower (or equal) score. Save anyway?')) return;
-      }
-      if (!confirm(`Save ${rById[w]?.school || 'this team'} as the winner? ESPN won't overwrite it until you tap Clear.`)) return;
-      try {
-        await update(ref(db, `games/${key}`), { winnerId: w, awayScore: a, homeScore: h, final: true, manual: true });
-        toast('✅ Result saved');
-        await runSync({ quiet: true });   // fills in the next round's matchup
-      } catch (err) { console.error(err); toast('Save failed: ' + err.message, 'error'); }
-    }
-    if (btn.dataset.act === 'clearResult') {
-      if (!confirm('Clear this hand-entered result? ESPN results will be used again.')) return;
-      try {
-        await update(ref(db, `games/${key}`), { winnerId: null, awayScore: null, homeScore: null, final: null, manual: null });
-        toast('Cleared');
-        await runSync({ quiet: true });
-      } catch (err) { console.error(err); toast('Clear failed: ' + err.message, 'error'); }
-    }
-  });
-
-  $('copyIncompleteBtn').addEventListener('click', async () => {
-    const list = members.filter(m => m.email && !(m.bracket?.picks && Object.keys(m.bracket.picks).length >= 11 && m.bracket.tiebreak != null));
-    if (!list.length) { toast('Everyone has a complete bracket! 🎉'); return; }
-    const text = list.map(m => m.email).join('\r\n');
-    try { await navigator.clipboard.writeText(text); toast(`Copied ${list.length} email${list.length > 1 ? 's' : ''} (bracket not done).`); }
-    catch (e) { prompt('Copy these emails:', list.map(m => m.email).join(', ')); }
-  });
 
   // ── Start ────────────────────────────────────────────────────────────
   requireMember(async ({ user, member, isAdmin }) => {
     me = user;
     initNav({ activePage: 'admin.html', isAdmin, userName: member.displayName || user.email });
     try {
-      await Promise.all([loadSetup(), loadLock(), loadMembers(), loadResults()]);
-      runSync({ quiet: true });   // pull any new results from ESPN
+      await Promise.all([loadReg(), loadMembers(), loadLock(), loadGamesTeams()]);
+      runSync({ quiet: true });
     } catch (e) {
       console.error(e);
-      $('membersList').innerHTML = `<div class="state-box">Could not load: ${esc(e.message)}<br>Have you published the database rules?</div>`;
+      $('membersList').innerHTML = `<div class="state-box">Could not load: ${esc(e.message)}<br>Have you published the latest database rules?</div>`;
     }
   }, { adminOnly: true });
 </script>
