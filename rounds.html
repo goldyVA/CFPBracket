@@ -22,6 +22,12 @@
     .missing a { color: var(--navy); font-weight: 600; text-decoration: none; border-bottom: 1px solid var(--accent); }
     .missing .row { font-size: 13px; color: var(--ink-light); margin-top: 3px; }
 
+    .allset { display: flex; gap: 12px; align-items: flex-start; background: #EFF8F2; border: 1.5px solid #A8D5B5; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 18px; }
+    .allset .ic { font-size: 22px; line-height: 1; }
+    .allset .t { font-weight: 700; color: #155724; margin-bottom: 3px; }
+    .allset .row { font-size: 13px; color: var(--ink-light); line-height: 1.45; }
+    .allset.idle { background: var(--white); border-color: var(--cream-dark); }
+    .allset.idle .t { color: var(--navy); }
     .round-h { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 22px; color: var(--ink); margin: 22px 0 10px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .round-h small { font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--ink-faint); }
     .games { display: flex; flex-direction: column; gap: 14px; }
@@ -185,6 +191,27 @@
             <div class="split"><div style="width:${pa}%"></div><div style="width:${100 - pa}%"></div></div>`;
   }
 
+  // Shown instead of the gold banner once every open game has a pick
+  function allSetHtml(defs) {
+    if (!live) return '';
+    const openNow = defs.filter(d => canPick(d.key));
+    const later   = defs.filter(d => gameState(games[d.key]) === 'upcoming' && !canPick(d.key));
+    const nextTxt = later.length ? 'More games open as soon as their matchups are set.' : '';
+    if (openNow.length) {
+      return `<div class="allset"><span class="ic">✅</span><div>
+        <div class="t">All of your current round picks are in!</div>
+        <div class="row">You’ve picked all ${openNow.length} game${openNow.length > 1 ? 's' : ''} open right now. You can change any pick until that game kicks off. ${nextTxt}</div>
+      </div></div>`;
+    }
+    if (later.length) {
+      return `<div class="allset idle"><span class="ic">⏳</span><div>
+        <div class="t">Nothing to pick right now</div>
+        <div class="row">The next round’s picks open once the current games are final and the matchups are set.</div>
+      </div></div>`;
+    }
+    return '';
+  }
+
   function render() {
     const defsSorted = [...GAME_DEFS].sort((a, b) => (games[a.key]?.startMs || 0) - (games[b.key]?.startMs || 0));
 
@@ -203,7 +230,7 @@
       <div class="missing"><span class="ic">⚠️</span><div>
         <div class="t">${open.length} game${open.length > 1 ? 's' : ''} still need${open.length > 1 ? '' : 's'} your pick</div>
         ${open.map(d => { const g = games[d.key]; return `<div class="row"><a href="#m-${d.key}" data-jump="${d.key}">${esc(byId[g.awayId]?.school || '')} vs ${esc(byId[g.homeId]?.school || '')}</a> — locks ${esc(formatET(g.startMs))}</div>`; }).join('')}
-      </div></div>` : '';
+      </div></div>` : allSetHtml(defsSorted);
 
     let html = '';
     for (const r of ROUNDS) {
