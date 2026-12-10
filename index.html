@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210d" />
+  <link rel="stylesheet" href="style.css?v=20261210e" />
 
   <style>
     html, body { height: 100%; }
@@ -210,7 +210,7 @@
     <a href="rounds.html" class="welcome-card">
       <span class="welcome-card-icon">🎯</span>
       <span class="welcome-card-label">Round Picks</span>
-      <span class="welcome-card-desc">Pick each game once the matchups are set</span>
+      <span class="welcome-card-desc">Pick quarterfinals, semis &amp; the final as matchups are set</span>
     </a>
     <a href="leaderboard.html" class="welcome-card">
       <span class="welcome-card-icon">🏆</span>
@@ -229,15 +229,16 @@
     </table>
     <ul>
       <li><strong>Your bracket</strong> (max 15 points) locks at the first kickoff. Nobody can see anyone else's bracket until then.</li>
-      <li><strong>Round picks are required:</strong> before each game, pick the winner of the real matchup. A missed game counts as 0.</li>
+      <li><strong>Round picks are required:</strong> your first-round round picks come from your bracket automatically. For every quarterfinal, semifinal and the title game, pick the winner of the real matchup on the Round Picks page before kickoff — even if your bracket team made it. A missed game counts as 0.</li>
       <li><strong>Bracket ties</strong> are broken by most correct round picks, then by the closest guess of the championship game's total points.</li>
       <li><strong>Bonus prize:</strong> most correct round picks out of all 11 games.</li>
+      <li>A red number in the menu means you have picks to make.</li>
     </ul>
   </div>
 </div>
 
 <script type="module">
-  import { auth, db, isAdminUser, initNav, esc, formatET } from './app.js?v=20261210d';
+  import { auth, db, isAdminUser, initNav, esc, formatET } from './app.js?v=20261210e';
   import { signInWithEmailAndPassword, createUserWithEmailAndPassword,
            sendPasswordResetEmail, onAuthStateChanged,
            GoogleAuthProvider, signInWithPopup }

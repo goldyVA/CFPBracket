@@ -217,11 +217,20 @@ export function scoreBracket(picks, games) {
   return { points, correct, maxPossible, byRound };
 }
 
+// ── Round picks ───────────────────────────────────────────────────────
+// First-round round picks ARE your bracket picks (same 4 games, and the
+// bracket locks at the first kickoff). Later rounds are picked by hand.
+export const isBracketRound = key => GAME_BY_KEY[key]?.round === 'R1';
+export function effectiveRoundPick(key, uid, roundPicks, brackets) {
+  const p = isBracketRound(key) ? brackets?.[uid]?.picks?.[key] : roundPicks?.[key]?.[uid];
+  return p ? String(p) : null;
+}
+
 // ── Nav ───────────────────────────────────────────────────────────────
 export const PAGES = [
   { href: 'index.html',       label: 'Home',        icon: '🏠' },
-  { href: 'bracket.html',     label: 'My Bracket',  icon: '🏈' },
-  { href: 'rounds.html',      label: 'Round Picks', icon: '🎯' },
+  { href: 'bracket.html',     label: 'My Bracket',  icon: '🏈', badge: 'bracket' },
+  { href: 'rounds.html',      label: 'Round Picks', icon: '🎯', badge: 'rounds' },
   { href: 'leaderboard.html', label: 'Leaderboard', icon: '🏆' },
 ];
 
@@ -235,12 +244,12 @@ export function initNav({ activePage, isAdmin = false, userName = '' }) {
     <div class="nav-inner">
       <a href="index.html" class="nav-logo">🏆 CFP Bracket</a>
       <div class="nav-links">
-        ${pages.map(p => `<a href="${p.href}" class="nav-link${p.href === activePage ? ' active' : ''}">${p.label}</a>`).join('')}
+        ${pages.map(p => `<a href="${p.href}" class="nav-link${p.href === activePage ? ' active' : ''}">${p.label}${p.badge ? `<span class="nav-badge" data-badge="${p.badge}" hidden></span>` : ''}</a>`).join('')}
       </div>
       <div class="nav-right">
         <span class="nav-user">${esc(userName)}</span>
         <button class="btn-signout" id="signOutBtn">Sign out</button>
-        <button class="hamburger" id="hamburgerBtn" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+        <button class="hamburger" id="hamburgerBtn" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span><i class="hb-dot" id="hbDot" hidden></i></button>
       </div>
     </div>`;
 
@@ -254,7 +263,7 @@ export function initNav({ activePage, isAdmin = false, userName = '' }) {
       </div>
       ${userName ? `<div class="drawer-user">${esc(userName)}</div>` : ''}
       <nav class="drawer-nav">
-        ${pages.map(p => `<a href="${p.href}" class="drawer-link${p.href === activePage ? ' active' : ''}"><span class="drawer-icon">${p.icon}</span>${p.label}</a>`).join('')}
+        ${pages.map(p => `<a href="${p.href}" class="drawer-link${p.href === activePage ? ' active' : ''}"><span class="drawer-icon">${p.icon}</span>${p.label}${p.badge ? `<span class="drawer-badge" data-badge="${p.badge}" hidden></span>` : ''}</a>`).join('')}
       </nav>
       <button class="drawer-signout" id="drawerSignOutBtn">Sign out</button>
     </div>
@@ -272,6 +281,63 @@ export function initNav({ activePage, isAdmin = false, userName = '' }) {
   const doSignOut = () => { localStorage.removeItem('cfp_authed'); signOut(auth).then(() => window.location.href = 'index.html'); };
   document.getElementById('signOutBtn').addEventListener('click', doSignOut);
   document.getElementById('drawerSignOutBtn').addEventListener('click', doSignOut);
+
+  for (const [k, n] of Object.entries(badgeCounts)) paintBadge(k, n);
+  refreshNavBadges();
+}
+
+// ── "Needs picks" badges in the nav ───────────────────────────────────
+// Red count on My Bracket / Round Picks, plus a red dot on the phone menu
+// button, so nobody forgets there are two places to pick.
+const badgeCounts = {};
+const pageSetBadges = new Set();   // badges the current page keeps up to date itself
+
+function paintBadge(key, n) {
+  document.querySelectorAll(`[data-badge="${key}"]`).forEach(el => {
+    el.textContent = n > 9 ? '9+' : String(n);
+    el.hidden = !(n > 0);
+    el.title = n > 0 ? `${n} pick${n > 1 ? 's' : ''} needed` : '';
+  });
+  const dot = document.getElementById('hbDot');
+  if (dot) dot.hidden = !Object.values(badgeCounts).some(v => v > 0);
+}
+
+export function setNavBadge(key, n) {
+  pageSetBadges.add(key);
+  badgeCounts[key] = n;
+  paintBadge(key, n);
+}
+
+export async function refreshNavBadges() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  try {
+    const later = GAME_DEFS.filter(d => !isBracketRound(d.key));
+    const [lSnap, bSnap, gSnap, ...pSnaps] = await Promise.all([
+      get(ref(db, 'settings/lockTime')),
+      get(ref(db, `brackets/${uid}`)),
+      get(ref(db, 'games')),
+      ...later.map(d => get(ref(db, `roundPicks/${d.key}/${uid}`))),
+    ]);
+    const lockTime = lSnap.exists() ? lSnap.val() : null;
+    const b = bSnap.exists() ? bSnap.val() : {};
+    const games = gSnap.exists() ? gSnap.val() : {};
+    const now = Date.now();
+    const counts = {
+      bracket: lockTime && now < lockTime
+        ? (GAME_DEFS.length - Object.keys(b.picks || {}).length) + (typeof b.tiebreak === 'number' ? 0 : 1)
+        : 0,
+      rounds: later.filter((d, i) => {
+        const g = games[d.key] || {};
+        return g.homeId && g.awayId && g.startMs && now < g.startMs && !g.winnerId && !pSnaps[i].exists();
+      }).length,
+    };
+    for (const [k, n] of Object.entries(counts)) {
+      if (pageSetBadges.has(k)) continue;     // the page itself has fresher numbers
+      badgeCounts[k] = n;
+      paintBadge(k, n);
+    }
+  } catch (e) { console.warn('Nav badges failed', e); }
 }
 
 // ── Sign-in guard for every page except index.html ────────────────────

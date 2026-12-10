@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210d" />
+  <link rel="stylesheet" href="style.css?v=20261210e" />
   <style>
     .page-body { max-width: 720px; }
     .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -154,7 +154,7 @@
   import { db, requireMember, initNav, esc, toast, formatET,
            ROUNDS, GAME_DEFS, GAME_BY_KEY, logoUrl, teamsById, participants, prunePicks,
            actualWinners, eliminatedTeams, scoreBracket,
-           readCache, writeCache, cachedUid, fetchEspn, mergeEspn, syncResultsFromEspn } from './app.js?v=20261210d';
+           readCache, writeCache, cachedUid, fetchEspn, mergeEspn, syncResultsFromEspn, setNavBadge } from './app.js?v=20261210e';
   import { ref, get, set } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -267,6 +267,10 @@
     $('lockPill').innerHTML = lockHtml;
 
     const done = isComplete(b);
+    if (liveData && viewing === me?.uid) {
+      const mine = myBracket || {};
+      setNavBadge('bracket', isOpen() ? (GAME_DEFS.length - pickCount(mine)) + (mine.tiebreak == null ? 1 : 0) : 0);
+    }
     $('progressPill').innerHTML = done
       ? '<span class="pill pill-green">Complete</span>'
       : `<span class="pill pill-grey">${n}/${total} picked${b.tiebreak == null ? ' · no tiebreaker' : ''}</span>`;
@@ -323,7 +327,7 @@
     const defs = byKickoff(GAME_DEFS.filter(d => d.round === roundKey));
     const round = ROUNDS.find(r => r.key === roundKey);
 
-    let html = `<div class="round-note">${round.name} · ${round.pts} point${round.pts > 1 ? 's' : ''} per correct pick${editable() ? ' · tap the team you think wins' : ''}</div><div class="games">`;
+    let html = `<div class="round-note">${round.name} · ${round.pts} point${round.pts > 1 ? 's' : ''} per correct pick${editable() ? ' · tap the team you think wins' : ''}${roundKey === 'R1' ? '<br>These 4 picks also count as your first-round <a href="rounds.html">Round Picks</a>.' : ''}</div><div class="games">`;
     for (const def of defs) {
       const { homeId, awayId } = participants(def.key, picks, teams);
       const g = games[def.key] || {};
