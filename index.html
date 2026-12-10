@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CFP Bracket Challenge — Coming Soon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cream: #F7F5F0; --cream-dark: #EDEAE2;
+      --ink: #1A1A1A; --ink-light: #555550; --ink-faint: #999990;
+      --navy: #1B3A5C; --red: #C0392B; --green: #27AE60; --gold: #E8A838;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      max-width: 440px;
+      width: 100%;
+      padding: 40px 28px;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--gold);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-weight: 400;
+      color: var(--navy);
+      font-size: 34px;
+      line-height: 1.15;
+      margin-bottom: 14px;
+    }
+    p { color: var(--ink-light); line-height: 1.55; font-size: 16px; }
+    .date {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--cream-dark);
+      color: var(--ink-faint);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">Coming soon</span>
+    <h1>CFP Bracket Challenge</h1>
+    <p>Fill out your 12-team College Football Playoff bracket and compete with the group.</p>
+    <p class="date">Brackets open this weekend and lock at the first kickoff on Friday, Dec 18.</p>
+  </div>
+</body>
+</html>
