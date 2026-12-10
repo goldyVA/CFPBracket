@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210e" />
+  <link rel="stylesheet" href="style.css?v=20261210f" />
   <style>
     .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--cream-dark); flex-wrap: wrap; }
     .settings-row:last-child { border-bottom: none; }
@@ -158,7 +158,7 @@
 <script type="module">
   import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET,
            GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, ESPN_POSTSEASON_URL, logoUrl, participants,
-           teamsById, gameState, syncResultsFromEspn, isBracketRound } from './app.js?v=20261210e';
+           teamsById, gameState, syncResultsFromEspn, isBracketRound } from './app.js?v=20261210f';
   import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -419,16 +419,14 @@
     const priv = pSnap.exists() ? pSnap.val() : {};
     const brk  = bSnap.exists() ? bSnap.val() : {};
     // Round picks made per member (admin can read each game's picks)
-    // (first-round round picks come from the bracket; later rounds from roundPicks)
-    const later = GAME_DEFS.filter(d => !isBracketRound(d.key));
-    const rpSnaps = await Promise.all(later.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)));
+    // Round picks per member (first round: own round pick, or the bracket pick by default)
+    const rpSnaps = await Promise.all(GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)));
     const rpCount = {};
-    rpSnaps.forEach(sn => { if (sn?.exists()) Object.keys(sn.val()).forEach(uid => { rpCount[uid] = (rpCount[uid] || 0) + 1; }); });
-    for (const [uid, b] of Object.entries(brk)) {
-      const n = GAME_DEFS.filter(d => isBracketRound(d.key) && b?.picks?.[d.key]).length;
-      if (n) rpCount[uid] = (rpCount[uid] || 0) + n;
-    }
-    members = [];
+    GAME_DEFS.forEach((d, i) => {
+      const who = new Set(rpSnaps[i]?.exists() ? Object.keys(rpSnaps[i].val()) : []);
+      if (isBracketRound(d.key)) for (const [uid, b] of Object.entries(brk)) if (b?.picks?.[d.key]) who.add(uid);
+      who.forEach(uid => { rpCount[uid] = (rpCount[uid] || 0) + 1; });
+    });
     if (mSnap.exists()) {
       mSnap.forEach(c => {
         members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });

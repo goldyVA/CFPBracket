@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210e" />
+  <link rel="stylesheet" href="style.css?v=20261210f" />
   <style>
     .page-body { max-width: 720px; }
     .intro { font-size: 14px; color: var(--ink-light); line-height: 1.5; margin: -12px 0 16px; }
@@ -91,7 +91,7 @@
   <div class="page-header">
     <h1>Round Picks</h1>
   </div>
-  <p class="intro"><strong>First round:</strong> your round picks are your bracket picks, nothing extra to do. <strong>Quarterfinals, semifinals and the title game:</strong> pick the winner of each real matchup here before it kicks off, even if your bracket team made it. <strong>Required for everyone.</strong> Round picks break bracket ties, and the most correct round picks wins its own prize.</p>
+  <p class="intro"><strong>First round:</strong> your bracket picks are filled in for you. You can switch one here before kickoff if you change your mind; your bracket stays the same. <strong>Quarterfinals, semifinals and the title game:</strong> pick the winner of each real matchup here before it kicks off, even if your bracket team made it. <strong>Required for everyone.</strong> Round picks break bracket ties, and the most correct round picks wins its own prize.</p>
 
   <div class="chips" id="chips"></div>
   <div id="missingBanner"></div>
@@ -102,7 +102,7 @@
 <script type="module">
   import { db, requireMember, initNav, esc, toast, formatET, readCache, writeCache, cachedUid, isBracketRound, setNavBadge,
            ROUNDS, GAME_DEFS, GAME_BY_KEY, logoUrl, teamsById, fetchEspn, mergeEspn, gameState,
-           syncResultsFromEspn } from './app.js?v=20261210e';
+           syncResultsFromEspn } from './app.js?v=20261210f';
   import { ref, get, set } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -116,23 +116,23 @@
   let pollTimer = null;
 
   // Effective pick: first round comes from the bracket, later rounds from round picks
-  const pickOf = key => isBracketRound(key) ? (bracketPicks[key] ? String(bracketPicks[key]) : null) : (myPicks[key] || null);
-  const canPick = key => live && !isBracketRound(key) && gameState(games[key]) === 'upcoming' && !!dbGames[key]?.homeId && !!dbGames[key]?.awayId;
+  const pickOf = key => myPicks[key] || (isBracketRound(key) && bracketPicks[key] ? String(bracketPicks[key]) : null);
+  const canPick = key => live && gameState(games[key]) === 'upcoming' && !!dbGames[key]?.homeId && !!dbGames[key]?.awayId;
 
   function recompute() { games = mergeEspn(dbGames, espn, teams); byId = teamsById(teams); }
 
   // ── Save a pick ──────────────────────────────────────────────────────
   async function choose(key, teamId) {
     if (!canPick(key)) return;
-    if (myPicks[key] === teamId) return;
+    if (pickOf(key) === teamId) return;
     const prev = myPicks[key];
-    myPicks[key] = teamId;
+    // First round: picking your bracket team again just goes back to "from your bracket"
+    const backToBracket = isBracketRound(key) && bracketPicks[key] && String(bracketPicks[key]) === teamId;
+    if (backToBracket) delete myPicks[key]; else myPicks[key] = teamId;
     render();
     try {
-      await set(ref(db, `roundPicks/${key}/${me.uid}`), teamId);
+      await set(ref(db, `roundPicks/${key}/${me.uid}`), backToBracket ? null : teamId);
       writeCache({ roundPicks: { uid: me.uid, picks: myPicks } });
-      const el = document.querySelector(`#m-${key} .saved-note`);
-      if (el) { el.textContent = '✓ Saved'; }
     } catch (e) {
       console.error(e);
       if (prev) myPicks[key] = prev; else delete myPicks[key];
@@ -209,7 +209,7 @@
       return `<div class="allset idle"><span class="ic">⏳</span><div>
         <div class="t">Nothing to pick here right now</div>
         <div class="row">${defs.some(d => isBracketRound(d.key) && gameState(games[d.key]) === 'upcoming')
-          ? 'Your first-round picks come straight from <a href="bracket.html">My Bracket</a>. Quarterfinal picks open here once the first-round games are final.'
+          ? 'Your first-round round picks come from <a href="bracket.html">My Bracket</a>. Quarterfinal picks open here once the first-round games are final.'
           : 'The next round’s picks open once the current games are final and the matchups are set.'}</div>
       </div></div>`;
     }
@@ -229,7 +229,7 @@
       ${missed ? `<div class="chip" style="border-color:#F0C4C0;color:var(--red)">Missed: <strong style="color:var(--red)">${missed}</strong></div>` : ''}`;
 
     // Missing-picks banner (open matchups with no pick)
-    const open = defsSorted.filter(d => canPick(d.key) && !myPicks[d.key]);
+    const open = defsSorted.filter(d => canPick(d.key) && !pickOf(d.key));
     if (live) setNavBadge('rounds', open.length);
     $('missingBanner').innerHTML = open.length ? `
       <div class="missing"><span class="ic">⚠️</span><div>
@@ -244,13 +244,14 @@
       for (const def of defs) {
         const g = games[def.key] || {};
         const st = gameState(g);
-        const needs = canPick(def.key) && !myPicks[def.key];
+        const needs = canPick(def.key) && !pickOf(def.key);
         const timeTxt = st === 'final' ? 'Final' : st === 'live' ? (g.detail || 'In progress') : formatET(g.startMs);
         let foot = '';
         if (st === 'upcoming' && g.homeId && g.awayId && !dbGames[def.key]?.homeId) foot = 'Matchup set — waiting for the admin to confirm it before picks open.';
-        else if (isBracketRound(def.key)) foot = pickOf(def.key)
-          ? `🏈 From your bracket${st === 'upcoming' ? ' · <a href="bracket.html">change it on My Bracket</a> until brackets lock' : ''}`
-          : `<span style="color:var(--red);font-weight:600">No bracket pick for this game</span>${st === 'upcoming' ? ' · <a href="bracket.html">fill out My Bracket</a>' : ''}`;
+        else if (isBracketRound(def.key) && !myPicks[def.key] && bracketPicks[def.key]) foot =
+          `🏈 From your bracket${canPick(def.key) ? ' · tap the other team to switch your round pick (your bracket stays the same)' : ''}`;
+        else if (isBracketRound(def.key) && myPicks[def.key] && bracketPicks[def.key] && String(bracketPicks[def.key]) !== myPicks[def.key]) foot =
+          `${canPick(def.key) ? '<span class="saved-note">✓ Saved</span> · ' : ''}🔀 Switched from your bracket pick (${esc(byId[bracketPicks[def.key]]?.school || '')})`;
         else if (canPick(def.key)) foot = myPicks[def.key] ? '<span class="saved-note">✓ Saved</span> · you can change it until kickoff' : 'Tap the team you think wins.';
         else if (st !== 'upcoming' && !pickOf(def.key) && g.homeId && g.awayId) foot = '<span style="color:var(--red);font-weight:600">No pick made</span>';
         if (st !== 'upcoming') foot += crowdHtml(def.key);
@@ -296,17 +297,20 @@
   // ── Load live data ───────────────────────────────────────────────────
   async function loadCrowd() {
     const started = GAME_DEFS.filter(d => gameState(games[d.key]) !== 'upcoming');
-    const later = started.filter(d => !isBracketRound(d.key));
+    const needBrackets = started.some(d => isBracketRound(d.key));
     const [bSnap, ...snaps] = await Promise.all([
-      started.some(d => isBracketRound(d.key)) ? get(ref(db, 'brackets')).catch(() => null) : Promise.resolve(null),
-      ...later.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)),
+      needBrackets ? get(ref(db, 'brackets')).catch(() => null) : Promise.resolve(null),
+      ...started.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)),
     ]);
-    later.forEach((d, i) => { crowd[d.key] = snaps[i]?.exists() ? snaps[i].val() : {}; });
     const brackets = bSnap?.exists() ? bSnap.val() : {};
-    for (const d of started.filter(x => isBracketRound(x.key))) {
-      crowd[d.key] = {};
-      for (const [uid, b] of Object.entries(brackets)) if (b?.picks?.[d.key]) crowd[d.key][uid] = String(b.picks[d.key]);
-    }
+    started.forEach((d, i) => {
+      const own = snaps[i]?.exists() ? snaps[i].val() : {};
+      if (!isBracketRound(d.key)) { crowd[d.key] = own; return; }
+      const merged = {};
+      for (const [uid, b] of Object.entries(brackets)) if (b?.picks?.[d.key]) merged[uid] = String(b.picks[d.key]);
+      for (const [uid, t] of Object.entries(own)) merged[uid] = String(t);
+      crowd[d.key] = merged;
+    });
   }
 
   async function refreshEspn(isAdmin) {
@@ -351,7 +355,7 @@
         get(ref(db, 'teams')),
         get(ref(db, 'games')),
         get(ref(db, `brackets/${user.uid}/picks`)),
-        ...GAME_DEFS.map(d => isBracketRound(d.key) ? Promise.resolve({ exists: () => false }) : get(ref(db, `roundPicks/${d.key}/${user.uid}`))),
+        ...GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}/${user.uid}`))),
       ]);
       const myPicks = {};
       GAME_DEFS.forEach((d, i) => { if (pickSnaps[i].exists()) myPicks[d.key] = String(pickSnaps[i].val()); });

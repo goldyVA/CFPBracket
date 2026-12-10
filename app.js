@@ -218,12 +218,15 @@ export function scoreBracket(picks, games) {
 }
 
 // ── Round picks ───────────────────────────────────────────────────────
-// First-round round picks ARE your bracket picks (same 4 games, and the
-// bracket locks at the first kickoff). Later rounds are picked by hand.
+// First-round round picks DEFAULT to your bracket picks (same 4 games), but
+// can be changed on the Round Picks page until each game kicks off.
+// Later rounds are always picked by hand.
 export const isBracketRound = key => GAME_BY_KEY[key]?.round === 'R1';
 export function effectiveRoundPick(key, uid, roundPicks, brackets) {
-  const p = isBracketRound(key) ? brackets?.[uid]?.picks?.[key] : roundPicks?.[key]?.[uid];
-  return p ? String(p) : null;
+  const own = roundPicks?.[key]?.[uid];
+  if (own) return String(own);
+  const b = isBracketRound(key) ? brackets?.[uid]?.picks?.[key] : null;
+  return b ? String(b) : null;
 }
 
 // ── Nav ───────────────────────────────────────────────────────────────
@@ -312,12 +315,11 @@ export async function refreshNavBadges() {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   try {
-    const later = GAME_DEFS.filter(d => !isBracketRound(d.key));
     const [lSnap, bSnap, gSnap, ...pSnaps] = await Promise.all([
       get(ref(db, 'settings/lockTime')),
       get(ref(db, `brackets/${uid}`)),
       get(ref(db, 'games')),
-      ...later.map(d => get(ref(db, `roundPicks/${d.key}/${uid}`))),
+      ...GAME_DEFS.map(d => get(ref(db, `roundPicks/${d.key}/${uid}`))),
     ]);
     const lockTime = lSnap.exists() ? lSnap.val() : null;
     const b = bSnap.exists() ? bSnap.val() : {};
@@ -327,9 +329,10 @@ export async function refreshNavBadges() {
       bracket: lockTime && now < lockTime
         ? (GAME_DEFS.length - Object.keys(b.picks || {}).length) + (typeof b.tiebreak === 'number' ? 0 : 1)
         : 0,
-      rounds: later.filter((d, i) => {
+      rounds: GAME_DEFS.filter((d, i) => {
         const g = games[d.key] || {};
-        return g.homeId && g.awayId && g.startMs && now < g.startMs && !g.winnerId && !pSnaps[i].exists();
+        const hasPick = pSnaps[i].exists() || (isBracketRound(d.key) && !!b.picks?.[d.key]);
+        return g.homeId && g.awayId && g.startMs && now < g.startMs && !g.winnerId && !hasPick;
       }).length,
     };
     for (const [k, n] of Object.entries(counts)) {

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=20261210e" />
+  <link rel="stylesheet" href="style.css?v=20261210f" />
   <style>
     .page-body { max-width: 760px; }
     .tabs { display: flex; gap: 4px; background: var(--cream-dark); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 14px; }
@@ -72,7 +72,7 @@
 <script type="module">
   import { db, requireMember, initNav, esc, formatET, readCache, writeCache,
            GAME_DEFS, logoUrl, teamsById, scoreBracket, eliminatedTeams, fetchEspn, mergeEspn, gameState,
-           assignRanks, syncResultsFromEspn, isBracketRound, effectiveRoundPick } from './app.js?v=20261210e';
+           assignRanks, syncResultsFromEspn, isBracketRound, effectiveRoundPick } from './app.js?v=20261210f';
   import { ref, get } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
@@ -155,7 +155,7 @@
     rows.sort((a, b) => b.correct - a.correct || a.missed - b.missed || lastName(a.name).localeCompare(lastName(b.name)));
     assignRanks(rows, (a, b) => a.correct === b.correct);
 
-    let html = `<div class="sub">Most correct round picks out of all 11 games wins the bonus prize. First-round round picks come from each bracket; later rounds are picked on the <a href="rounds.html">Round Picks</a> page before each game. A missed game counts as 0.</div>`;
+    let html = `<div class="sub">Most correct round picks out of all 11 games wins the bonus prize. First-round round picks default to each bracket (and can be switched before kickoff); later rounds are picked on the <a href="rounds.html">Round Picks</a> page before each game. A missed game counts as 0.</div>`;
     if (gameState(games.f) === 'final' && rows.length) {
       const w = rows.filter(r => r.rank === 1);
       html += `<div class="prize"><span class="lbl">🎯 Prize ${w.length > 1 ? 'co-winners' : 'winner'}</span>${w.map(x => `<span class="leader">${esc(x.name)} — ${x.correct}/11</span>`).join('')}</div>`;
@@ -197,7 +197,7 @@
   });
 
   async function loadRoundPicks() {
-    const started = GAME_DEFS.filter(d => gameState(games[d.key]) !== 'upcoming' && !isBracketRound(d.key));
+    const started = GAME_DEFS.filter(d => gameState(games[d.key]) !== 'upcoming');
     const snaps = await Promise.all(started.map(d => get(ref(db, `roundPicks/${d.key}`)).catch(() => null)));
     roundPicks = {};
     started.forEach((d, i) => { roundPicks[d.key] = snaps[i]?.exists() ? snaps[i].val() : {}; });
