@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Bracket · CFP Bracket</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .page-body { max-width: 720px; }
+    .head-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .head-row h1 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 32px; color: var(--navy); line-height: 1.1; }
+    .viewer { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-faint); }
+    .viewer select { font-family: inherit; font-size: 14px; padding: 7px 10px; border: 1.5px solid var(--cream-dark); border-radius: var(--radius-sm); background: var(--white); color: var(--ink); max-width: 200px; }
+
+    .status-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .save-state { font-size: 12.5px; color: var(--ink-faint); margin-left: auto; }
+    .save-state.ok  { color: var(--green); font-weight: 600; }
+    .save-state.err { color: var(--red); font-weight: 600; }
+
+    .progress { height: 8px; background: var(--cream-dark); border-radius: 100px; overflow: hidden; margin-bottom: 16px; }
+    .progress > div { height: 100%; background: var(--accent); border-radius: 100px; transition: width .3s; }
+    .progress.done > div { background: var(--green); }
+
+    .score-strip { display: none; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .score-chip { background: var(--white); border: 1.5px solid var(--cream-dark); border-radius: 100px; padding: 6px 14px; font-size: 13px; color: var(--ink-light); }
+    .score-chip strong { color: var(--ink); }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; background: var(--cream-dark); border-radius: var(--radius-sm); padding: 4px; margin-bottom: 16px; position: sticky; top: 62px; z-index: 50; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { flex: 1 0 auto; padding: 8px 12px; border: none; border-radius: 6px; background: transparent; font-family: inherit; font-size: 13.5px; font-weight: 600; color: var(--ink-faint); cursor: pointer; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .tab.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow-sm); }
+    .tab .cnt { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 100px; background: rgba(0,0,0,.06); color: var(--ink-faint); }
+    .tab .cnt.full { background: #D4EDDA; color: #155724; }
+
+    .round-note { font-size: 13px; color: var(--ink-faint); margin: -4px 2px 12px; }
+
+    /* Matchup card */
+    .games { display: flex; flex-direction: column; gap: 14px; }
+    .matchup { background: var(--white); border: 1.5px solid var(--cream-dark); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+    .matchup.needs { border: 2px solid var(--accent); box-shadow: 0 2px 10px rgba(232,168,56,.18); }
+    .m-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 14px; background: var(--cream); border-bottom: 1px solid var(--cream-dark); font-size: 12px; }
+    .m-bowl { font-weight: 700; color: var(--ink-light); text-transform: uppercase; letter-spacing: .04em; }
+    .m-time { color: var(--ink-faint); white-space: nowrap; }
+    .m-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+    .team-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1.5px solid var(--cream-dark); border-radius: 10px; background: var(--white); font-family: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s, color .15s; color: var(--ink); -webkit-user-select: none; user-select: none; min-height: 58px; }
+    @media (hover: hover) { .team-btn:hover:not(:disabled):not(.sel) { border-color: var(--navy); background: #EEF2F8; } }
+    .team-btn:active:not(:disabled) { transform: scale(.99); }
+    .team-btn:disabled { cursor: default; }
+    .team-btn.sel { background: var(--navy); border-color: var(--navy); color: var(--white); }
+    .team-btn.sel .t-meta { color: rgba(255,255,255,.7); }
+    .team-btn.sel .t-seed { background: rgba(255,255,255,.18); color: var(--white); }
+    .team-btn.right { background: #EFF8F2; border-color: #8FCBA4; color: #155724; }
+    .team-btn.wrong { background: #FDF0EF; border-color: #F0C4C0; color: #8A2A20; }
+    .team-btn.out   { opacity: .55; }
+    .team-btn.out .t-name { text-decoration: line-through; }
+    .team-btn.won-real .t-name::after { content: ' ✓'; color: var(--green); }
+    .t-logo { width: 36px; height: 36px; object-fit: contain; flex-shrink: 0; }
+    .t-seed { font-size: 11px; font-weight: 700; color: var(--ink-faint); background: var(--cream); border-radius: 6px; padding: 2px 6px; flex-shrink: 0; }
+    .t-main { flex: 1; min-width: 0; }
+    .t-name { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .t-meta { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+    .t-mark { font-size: 18px; flex-shrink: 0; }
+    .t-score { font-family: 'DM Serif Display', serif; font-size: 20px; flex-shrink: 0; }
+
+    .tbd { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px dashed var(--cream-dark); border-radius: 10px; color: var(--ink-faint); font-size: 13.5px; min-height: 58px; }
+    .tbd .dot { width: 36px; height: 36px; border-radius: 50%; background: var(--cream); display: flex; align-items: center; justify-content: center; }
+
+    .next-wrap { display: flex; justify-content: flex-end; margin-top: 16px; }
+
+    /* Tiebreaker */
+    .tb-card { background: var(--white); border: 2px solid var(--cream-dark); border-radius: var(--radius); padding: 16px 18px; margin-top: 16px; }
+    .tb-card.needs { border-color: var(--accent); background: linear-gradient(135deg, #FEF9EE 0%, var(--white) 55%); }
+    .tb-title { font-size: 16px; font-weight: 700; color: var(--navy); }
+    .tb-sub { font-size: 13px; color: var(--ink-light); margin: 4px 0 12px; line-height: 1.45; }
+    .tb-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .tb-row input { width: 130px; padding: 11px 14px; border: 2px solid var(--cream-dark); border-radius: var(--radius-sm); font-family: inherit; font-size: 18px; font-weight: 600; color: var(--navy); }
+    .tb-card.needs .tb-row input { border-color: var(--accent); }
+    .tb-row input:focus { outline: none; border-color: var(--navy); }
+
+    /* Summary */
+    .champ-card { background: var(--navy); color: var(--white); border-radius: var(--radius); padding: 22px; text-align: center; margin-bottom: 16px; position: relative; overflow: hidden; }
+    .champ-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 70% at 50% 120%, rgba(232,168,56,.3) 0%, transparent 60%); pointer-events: none; }
+    .champ-label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.6); position: relative; }
+    .champ-logo { width: 72px; height: 72px; object-fit: contain; margin: 10px auto 6px; display: block; position: relative; }
+    .champ-name { font-family: 'DM Serif Display', serif; font-size: 26px; position: relative; }
+    .champ-tb { font-size: 13px; color: rgba(255,255,255,.7); margin-top: 6px; position: relative; }
+
+    .sum-round { margin-bottom: 14px; }
+    .sum-round h3 { font-size: 13px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .sum-row { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--cream-dark); font-size: 14px; }
+    .sum-row:last-child { border-bottom: none; }
+    .sum-row img { width: 24px; height: 24px; object-fit: contain; }
+    .sum-row .vs { color: var(--ink-faint); font-size: 12px; flex: 1; text-align: right; }
+    .sum-row .missing { color: var(--red); font-weight: 600; }
+
+    .complete-banner { display: flex; gap: 12px; align-items: flex-start; background: #EFF8F2; border: 1.5px solid #A8D5B5; color: #155724; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; font-size: 14px; line-height: 1.45; }
+    .complete-banner .big { font-size: 22px; line-height: 1; }
+
+    @media (max-width: 480px) {
+      .head-row h1 { font-size: 28px; }
+      .tab { padding: 8px 10px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav id="mainNav"></nav>
+
+<div class="page-body">
+  <div class="head-row">
+    <div>
+      <h1 id="pageTitle">My Bracket</h1>
+    </div>
+    <label class="viewer" id="viewerWrap">Viewing
+      <select id="viewerSelect"></select>
+    </label>
+  </div>
+
+  <div class="status-bar">
+    <span id="lockPill"></span>
+    <span id="progressPill"></span>
+    <span class="save-state" id="saveState"></span>
+  </div>
+  <div class="progress" id="progressBar"><div style="width:0%"></div></div>
+  <div class="score-strip" id="scoreStrip"></div>
+  <div class="msg" id="topMsg" style="margin-bottom:14px"></div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="tabContent"><div class="state-box"><div class="spinner"></div>Loading bracket…</div></div>
+</div>
+
+<script type="module">
+  import { db, requireMember, initNav, esc, toast, formatET,
+           ROUNDS, GAME_DEFS, GAME_BY_KEY, logoUrl, teamsById, participants, prunePicks,
+           actualWinners, eliminatedTeams, scoreBracket } from './app.js';
+  import { ref, get, set } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
+
+  const $ = id => document.getElementById(id);
+
+  // ── State ────────────────────────────────────────────────────────────
+  let me = null;
+  let teams = {};          // seed → team
+  let byId = {};           // teamId → team (+seed)
+  let games = {};          // gameKey → real game data
+  let lockTime = null;
+  let myBracket = { picks: {} };
+  let viewing = null;      // uid being viewed
+  let viewBracket = null;  // bracket being shown
+  let allBrackets = {};    // uid → bracket (only after lock)
+  let memberNames = {};    // uid → name
+  let activeTab = 'R1';
+  let saving = Promise.resolve();
+
+  const isLocked = () => !lockTime || Date.now() >= lockTime;
+  const isOpen   = () => !!lockTime && Date.now() < lockTime;
+  const editable = () => isOpen() && viewing === me.uid;
+  const pickCount = b => Object.keys(b?.picks || {}).length;
+  const isComplete = b => pickCount(b) === GAME_DEFS.length && b?.tiebreak != null;
+
+  // ── Save ─────────────────────────────────────────────────────────────
+  function setSaveState(text, cls = '') { const el = $('saveState'); el.textContent = text; el.className = `save-state ${cls}`; }
+
+  function buildDoc(b) {
+    const doc = { picks: b.picks || {}, updatedAt: Date.now() };
+    if (typeof b.tiebreak === 'number' && !isNaN(b.tiebreak)) doc.tiebreak = b.tiebreak;
+    if (isComplete(b)) doc.submittedAt = b.submittedAt || Date.now();
+    return doc;
+  }
+
+  function save() {
+    const doc = buildDoc(myBracket);
+    if (doc.submittedAt) myBracket.submittedAt = doc.submittedAt;
+    setSaveState('Saving…');
+    saving = saving.then(() => set(ref(db, `brackets/${me.uid}`), doc))
+      .then(() => setSaveState('✓ Saved', 'ok'))
+      .catch(err => {
+        console.error('Save failed', err);
+        setSaveState('⚠️ Not saved', 'err');
+        showTop(isOpen()
+          ? 'Your last change didn’t save. Check your connection and tap the pick again.'
+          : 'Brackets are locked, so changes can’t be saved anymore.', 'error');
+      });
+  }
+
+  function showTop(text, type) { const el = $('topMsg'); el.textContent = text; el.className = `msg ${type} show`; }
+
+  // ── Pick handling ────────────────────────────────────────────────────
+  function choose(gameKey, teamId) {
+    if (!editable()) return;
+    const before = myBracket.picks || {};
+    if (String(before[gameKey]) === String(teamId)) return;
+    const next = prunePicks({ ...before, [gameKey]: String(teamId) }, teams);
+    const removed = Object.keys(before).filter(k => k !== gameKey && !next[k]).length;
+    myBracket.picks = next;
+    viewBracket = myBracket;
+    save();
+    if (removed) toast(`Cleared ${removed} later pick${removed > 1 ? 's' : ''} that no longer fit — re-pick ${removed > 1 ? 'them' : 'it'}.`);
+    render();
+  }
+
+  // ── Rendering ────────────────────────────────────────────────────────
+  function teamLine(teamId) {
+    const t = byId[teamId];
+    return t ? `#${t.seed} ${t.school || t.name}` : 'TBD';
+  }
+
+  function describeSlot(slot) {
+    if (slot.seed) return teamLine(teams[slot.seed]?.id);
+    const src = GAME_BY_KEY[slot.from];
+    if (src.round === 'R1') return `Pick #${src.away.seed} vs #${src.home.seed} first`;
+    return `Pick the ${(games[slot.from]?.bowl || 'earlier game').split(' ·')[0]} first`;
+  }
+
+  function renderTabs() {
+    const b = viewBracket || {};
+    const tabs = ROUNDS.map(r => {
+      const defs = GAME_DEFS.filter(d => d.round === r.key);
+      const n = defs.filter(d => b.picks?.[d.key]).length;
+      const tbNeeded = r.key === 'F' && b.tiebreak == null;
+      const full = n === defs.length && !tbNeeded;
+      return `<button class="tab${activeTab === r.key ? ' active' : ''}" data-tab="${r.key}">${r.short}<span class="cnt${full ? ' full' : ''}">${n}/${defs.length}</span></button>`;
+    });
+    tabs.push(`<button class="tab${activeTab === 'SUM' ? ' active' : ''}" data-tab="SUM">Summary${isComplete(b) ? ' ✅' : ''}</button>`);
+    $('tabs').innerHTML = tabs.join('');
+  }
+
+  function renderStatus() {
+    const b = viewBracket || {};
+    const n = pickCount(b);
+    const total = GAME_DEFS.length;
+
+    // lock pill
+    let lockHtml;
+    if (!lockTime)        lockHtml = '<span class="pill pill-grey">Opens soon</span>';
+    else if (isOpen())    lockHtml = `<span class="pill pill-gold">⏰ Locks ${esc(formatET(lockTime))}</span>`;
+    else                  lockHtml = '<span class="pill pill-navy">🔒 Locked</span>';
+    $('lockPill').innerHTML = lockHtml;
+
+    const done = isComplete(b);
+    $('progressPill').innerHTML = done
+      ? '<span class="pill pill-green">Complete</span>'
+      : `<span class="pill pill-grey">${n}/${total} picked${b.tiebreak == null ? ' · no tiebreaker' : ''}</span>`;
+    const pct = Math.round(((n + (b.tiebreak != null ? 1 : 0)) / (total + 1)) * 100);
+    $('progressBar').className = `progress${done ? ' done' : ''}`;
+    $('progressBar').firstElementChild.style.width = pct + '%';
+
+    // score (only once a real game has a winner)
+    const anyResult = Object.keys(actualWinners(games)).length > 0;
+    const strip = $('scoreStrip');
+    if (anyResult) {
+      const s = scoreBracket(b.picks, games);
+      strip.innerHTML = `
+        <div class="score-chip">Points: <strong>${s.points}</strong> / 15</div>
+        <div class="score-chip">Correct: <strong>${s.correct}</strong></div>
+        <div class="score-chip">Max possible: <strong>${s.maxPossible}</strong></div>`;
+      strip.style.display = 'flex';
+    } else strip.style.display = 'none';
+  }
+
+  function teamButton(gameKey, teamId, pickedId, opts) {
+    const t = byId[teamId];
+    if (!t) return '';
+    const g = games[gameKey] || {};
+    const realWinner = g.winnerId ? String(g.winnerId) : null;
+    const isPick = String(pickedId) === String(teamId);
+    const out = opts.eliminated.has(String(teamId)) && !realWinner;
+
+    let cls = '', mark = '';
+    if (isPick && realWinner)      { cls = realWinner === String(teamId) ? 'right' : 'wrong'; mark = cls === 'right' ? '✅' : '❌'; }
+    else if (isPick && out)        { cls = 'wrong out'; mark = '❌'; }
+    else if (isPick)               { cls = 'sel'; mark = '✓'; }
+    if (!isPick && realWinner === String(teamId)) cls += ' won-real';
+
+    // real score next to each team, once the game has one
+    const sc = teamId === String(g.homeId) ? g.homeScore : teamId === String(g.awayId) ? g.awayScore : null;
+    const showScore = sc != null && sc !== '' && realWinner;
+
+    return `
+      <button class="team-btn ${cls}" data-game="${gameKey}" data-team="${esc(teamId)}" ${opts.disabled ? 'disabled' : ''}>
+        <img class="t-logo" src="${logoUrl(teamId)}" alt="" onerror="this.style.visibility='hidden'" />
+        <span class="t-seed">#${t.seed}</span>
+        <span class="t-main"><div class="t-name">${esc(t.school || t.name)}</div><div class="t-meta">${esc(t.record || '')}</div></span>
+        ${showScore ? `<span class="t-score">${parseInt(sc, 10)}</span>` : ''}
+        ${mark ? `<span class="t-mark">${mark}</span>` : ''}
+      </button>`;
+  }
+
+  function renderRound(roundKey) {
+    const b = viewBracket || { picks: {} };
+    const picks = b.picks || {};
+    const eliminated = eliminatedTeams(games);
+    const disabled = !editable();
+    const defs = GAME_DEFS.filter(d => d.round === roundKey);
+    const round = ROUNDS.find(r => r.key === roundKey);
+
+    let html = `<div class="round-note">${round.name} · ${round.pts} point${round.pts > 1 ? 's' : ''} per correct pick${editable() ? ' · tap the team you think wins' : ''}</div><div class="games">`;
+    for (const def of defs) {
+      const { homeId, awayId } = participants(def.key, picks, teams);
+      const g = games[def.key] || {};
+      const needs = editable() && homeId && awayId && !picks[def.key];
+      html += `
+        <div class="matchup${needs ? ' needs' : ''}">
+          <div class="m-head"><span class="m-bowl">${esc((g.bowl || round.name).split(' ·')[0])}</span><span class="m-time">${g.startMs ? esc(formatET(g.startMs)) : ''}</span></div>
+          <div class="m-body">
+            ${awayId ? teamButton(def.key, awayId, picks[def.key], { disabled, eliminated }) : `<div class="tbd"><span class="dot">?</span>${esc(describeSlot(def.away))}</div>`}
+            ${homeId ? teamButton(def.key, homeId, picks[def.key], { disabled, eliminated }) : `<div class="tbd"><span class="dot">?</span>${esc(describeSlot(def.home))}</div>`}
+          </div>
+        </div>`;
+    }
+    html += '</div>';
+
+    if (roundKey === 'F') html += tiebreakerHtml(b);
+
+    const idx = ROUNDS.findIndex(r => r.key === roundKey);
+    const roundDone = defs.every(d => picks[d.key]);
+    if (editable() && roundDone) {
+      const next = ROUNDS[idx + 1];
+      html += `<div class="next-wrap"><button class="btn btn-gold" data-goto="${next ? next.key : 'SUM'}">${next ? `Next: ${next.name} →` : 'Review my bracket →'}</button></div>`;
+    }
+    $('tabContent').innerHTML = html;
+    wireTiebreaker();
+  }
+
+  function tiebreakerHtml(b) {
+    const v = b.tiebreak;
+    const champGame = games.f || {};
+    const actual = champGame.winnerId && champGame.homeScore != null && champGame.awayScore != null
+      ? parseInt(champGame.homeScore, 10) + parseInt(champGame.awayScore, 10) : null;
+    if (!editable()) {
+      return `<div class="tb-card"><div class="tb-title">🏈 Tiebreaker</div>
+        <div class="tb-sub" style="margin-bottom:0">Championship total points guess: <strong>${v != null ? v : 'none'}</strong>${actual != null && v != null ? ` · actual: <strong>${actual}</strong> (off by ${Math.abs(v - actual)})` : ''}</div></div>`;
+    }
+    return `<div class="tb-card${v == null ? ' needs' : ''}" id="tbCard">
+      <div class="tb-title">🏈 Final tiebreaker${v == null ? ' <span class="pill pill-gold" style="margin-left:6px">Needed</span>' : ''}</div>
+      <div class="tb-sub">Guess the <strong>total combined points</strong> scored in the National Championship game. Only used if people are still tied after the round-picks tiebreaker.</div>
+      <div class="tb-row"><input type="number" inputmode="numeric" min="0" max="300" step="1" id="tbInput" placeholder="e.g. 52" value="${v != null ? v : ''}" /><span id="tbMsg" style="font-size:13px;color:var(--ink-faint)"></span></div>
+    </div>`;
+  }
+
+  function wireTiebreaker() {
+    const input = $('tbInput');
+    if (!input) return;
+    let timer = null;
+    const commit = () => {
+      const raw = input.value.trim();
+      const val = raw === '' ? null : parseInt(raw, 10);
+      if (val != null && (isNaN(val) || val < 0 || val > 300)) { $('tbMsg').textContent = 'Enter a number from 0 to 300.'; return; }
+      if (val === (myBracket.tiebreak ?? null)) return;
+      if (val == null) delete myBracket.tiebreak; else myBracket.tiebreak = val;
+      viewBracket = myBracket;
+      $('tbMsg').textContent = '';
+      $('tbCard')?.classList.toggle('needs', val == null);
+      save();
+      renderTabs(); renderStatus();
+    };
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(commit, 700); });
+    input.addEventListener('blur',  () => { clearTimeout(timer); commit(); });
+  }
+
+  function renderSummary() {
+    const b = viewBracket || { picks: {} };
+    const picks = b.picks || {};
+    const champ = picks.f;
+    const whose = viewing === me.uid ? 'Your' : `${esc(memberNames[viewing] || 'Member')}'s`;
+    let html = '';
+
+    if (viewing === me.uid && isComplete(b)) {
+      html += `<div class="complete-banner"><span class="big">✅</span><div><strong>Your bracket is complete and saved.</strong><br>${isOpen() ? `You can still change it until it locks ${esc(formatET(lockTime))}.` : 'It’s locked in. Good luck!'} Don’t forget the round picks before each game.</div></div>`;
+    } else if (viewing === me.uid && isOpen()) {
+      const missing = GAME_DEFS.length - pickCount(b);
+      html += `<div class="msg warn show" style="margin-bottom:16px">Not finished yet: ${missing ? `${missing} game${missing > 1 ? 's' : ''} still to pick` : ''}${missing && b.tiebreak == null ? ' and ' : ''}${b.tiebreak == null ? 'the tiebreaker guess' : ''}. Incomplete brackets still count, but every empty pick scores 0.</div>`;
+    }
+
+    html += `<div class="champ-card"><div class="champ-label">${whose} national champion</div>
+      ${champ ? `<img class="champ-logo" src="${logoUrl(champ)}" alt="" onerror="this.style.display='none'" /><div class="champ-name">${esc(byId[champ]?.name || 'TBD')}</div>` : '<div class="champ-name" style="margin-top:12px">Not picked yet</div>'}
+      <div class="champ-tb">Tiebreaker: ${b.tiebreak != null ? `${b.tiebreak} total points` : 'no guess yet'}</div></div>`;
+
+    const winners = actualWinners(games);
+    for (const r of ROUNDS) {
+      const defs = GAME_DEFS.filter(d => d.round === r.key);
+      html += `<div class="sum-round"><h3><span>${r.name}</span><span>${r.pts} pt${r.pts > 1 ? 's' : ''} each</span></h3><div class="card">`;
+      for (const def of defs) {
+        const pick = picks[def.key];
+        const { homeId, awayId } = participants(def.key, picks, teams);
+        const opp = pick ? (String(pick) === homeId ? awayId : homeId) : null;
+        const res = winners[def.key] ? (String(pick) === winners[def.key] ? ' ✅' : ' ❌') : '';
+        html += `<div class="sum-row">
+          ${pick ? `<img src="${logoUrl(pick)}" alt="" onerror="this.style.visibility='hidden'" /><strong>${esc(teamLine(pick))}${res}</strong>` : '<span class="missing">No pick</span>'}
+          <span class="vs">${opp ? `over ${esc(teamLine(opp))}` : esc((games[def.key]?.bowl || '').split(' ·')[0])}</span>
+        </div>`;
+      }
+      html += '</div></div>';
+    }
+    $('tabContent').innerHTML = html;
+  }
+
+  function render() {
+    renderStatus();
+    renderTabs();
+    if (activeTab === 'SUM') renderSummary(); else renderRound(activeTab);
+  }
+
+  // ── Events ───────────────────────────────────────────────────────────
+  $('tabs').addEventListener('click', e => {
+    const t = e.target.closest('.tab');
+    if (!t) return;
+    activeTab = t.dataset.tab;
+    render();
+  });
+
+  $('tabContent').addEventListener('click', e => {
+    const goto = e.target.closest('[data-goto]');
+    if (goto) { activeTab = goto.dataset.goto; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const btn = e.target.closest('.team-btn');
+    if (btn && !btn.disabled) choose(btn.dataset.game, btn.dataset.team);
+  });
+
+  $('viewerSelect').addEventListener('change', e => {
+    viewing = e.target.value;
+    viewBracket = viewing === me.uid ? myBracket : (allBrackets[viewing] || { picks: {} });
+    $('pageTitle').textContent = viewing === me.uid ? 'My Bracket' : `${memberNames[viewing] || 'Member'}’s Bracket`;
+    $('topMsg').className = 'msg';
+    render();
+  });
+
+  // ── After lock: let everyone browse everyone's bracket ───────────────
+  async function loadEveryone() {
+    try {
+      const [mSnap, bSnap] = await Promise.all([get(ref(db, 'members')), get(ref(db, 'brackets'))]);
+      allBrackets = bSnap.exists() ? bSnap.val() : {};
+      memberNames = {};
+      if (mSnap.exists()) mSnap.forEach(c => { memberNames[c.key] = c.val().displayName || 'Member'; });
+      const others = Object.keys(memberNames).filter(uid => uid !== me.uid)
+        .sort((a, b) => memberNames[a].localeCompare(memberNames[b]));
+      $('viewerSelect').innerHTML = `<option value="${me.uid}">Me</option>` +
+        others.map(uid => `<option value="${uid}">${esc(memberNames[uid])}${allBrackets[uid] ? '' : ' (no bracket)'}</option>`).join('');
+      $('viewerWrap').style.display = 'flex';
+    } catch (e) { console.warn('Could not load other brackets', e); }
+  }
+
+  // ── Start ────────────────────────────────────────────────────────────
+  requireMember(async ({ user, member, isAdmin }) => {
+    me = user;
+    viewing = user.uid;
+    initNav({ activePage: 'bracket.html', isAdmin, userName: member.displayName || user.email });
+
+    try {
+      const [lSnap, tSnap, gSnap, bSnap] = await Promise.all([
+        get(ref(db, 'settings/lockTime')),
+        get(ref(db, 'teams')),
+        get(ref(db, 'games')),
+        get(ref(db, `brackets/${user.uid}`)),
+      ]);
+      lockTime = lSnap.exists() ? lSnap.val() : null;
+      teams    = tSnap.exists() ? tSnap.val() : {};
+      games    = gSnap.exists() ? gSnap.val() : {};
+      myBracket = bSnap.exists() ? bSnap.val() : { picks: {} };
+      if (!myBracket.picks) myBracket.picks = {};
+      viewBracket = myBracket;
+      byId = teamsById(teams);
+    } catch (e) {
+      console.error(e);
+      $('tabContent').innerHTML = `<div class="state-box">Could not load the bracket: ${esc(e.message)}</div>`;
+      return;
+    }
+
+    if (!Object.keys(byId).length) {
+      $('tabs').style.display = 'none';
+      $('tabContent').innerHTML = '<div class="card"><div class="state-box">🏗️ The bracket isn’t set up yet. Check back soon!</div></div>';
+      renderStatus();
+      return;
+    }
+
+    if (!lockTime) showTop('Brackets aren’t open yet. You can look around, but picks can’t be saved until the admin opens it.', 'warn');
+
+    // Jump to the first round that still needs picks
+    const firstOpen = ROUNDS.find(r => GAME_DEFS.filter(d => d.round === r.key).some(d => !myBracket.picks[d.key]));
+    activeTab = isLocked() && lockTime ? 'SUM' : (firstOpen ? firstOpen.key : 'SUM');
+
+    if (lockTime && isLocked()) await loadEveryone();
+    render();
+
+    // Lock automatically while the page is open
+    if (isOpen()) {
+      const ms = lockTime - Date.now();
+      if (ms < 2147483647) setTimeout(async () => {
+        showTop('🔒 Brackets are now locked. Everyone’s picks are visible — use “Viewing” to browse.', 'info');
+        await loadEveryone();
+        render();
+      }, ms + 500);
+    }
+  });
+</script>
+</body>
+</html>

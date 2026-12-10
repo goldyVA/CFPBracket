@@ -27,6 +27,17 @@
     .row-actions  { display: flex; gap: 6px; }
     .count-chip { font-size: 13px; color: var(--ink-faint); }
 
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .setup-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 620px; }
+    .setup-table th { text-align: left; padding: 9px 10px; background: var(--cream); border-bottom: 1.5px solid var(--cream-dark); font-size: 11px; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+    .setup-table td { padding: 6px 10px; border-bottom: 1px solid var(--cream-dark); vertical-align: middle; }
+    .setup-table tr:last-child td { border-bottom: none; }
+    .setup-table .input { font-size: 14px; padding: 7px 9px; width: 100%; }
+    .setup-table .seed { font-weight: 700; color: var(--navy); font-size: 15px; text-align: center; width: 40px; }
+    .setup-table .logo { width: 30px; height: 30px; object-fit: contain; display: block; }
+    .game-label { font-weight: 600; white-space: nowrap; }
+    .game-label small { display: block; font-weight: 400; color: var(--ink-faint); }
+
     @media (max-width: 600px) {
       .member-row { align-items: flex-start; }
       .row-actions { width: 100%; }
@@ -40,7 +51,43 @@
 <div class="page-body">
   <div class="page-header">
     <h1>Admin</h1>
-    <p>Lock time and members. Teams, results and the data viewer come next.</p>
+    <p>Bracket setup, lock time and members. Results entry comes next.</p>
+  </div>
+
+  <!-- ── Bracket setup ── -->
+  <div class="section">
+    <div class="section-header">
+      <span class="section-title">Bracket Setup</span>
+      <span id="setupSavedPill"></span>
+    </div>
+    <div class="card card-pad" style="margin-bottom:12px">
+      <div class="settings-sub" style="max-width:none;margin:0 0 12px">
+        Pre-filled with the bracket announced Dec 6. Tap <strong>Check against ESPN</strong> to confirm team IDs and kickoff times from ESPN's live data, look over the logos, then tap <strong>Save bracket</strong>. Every logo should show the right school. A blank logo means the ESPN ID is wrong.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost" id="espnCheckBtn">🔄 Check against ESPN</button>
+        <button class="btn btn-navy" id="saveBracketBtn">💾 Save bracket</button>
+      </div>
+      <div class="msg" id="espnMsg" style="margin-top:12px;white-space:pre-line"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="table-wrap">
+        <table class="setup-table">
+          <thead><tr><th>Seed</th><th></th><th>Team name</th><th>Short</th><th>Record</th><th>ESPN ID</th></tr></thead>
+          <tbody id="teamsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-wrap">
+        <table class="setup-table">
+          <thead><tr><th>Game</th><th>Bowl / site</th><th>Kickoff (ET)</th></tr></thead>
+          <tbody id="gamesBody"></tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <!-- ── Settings ── -->
@@ -56,6 +103,7 @@
         <div class="settings-control">
           <input type="datetime-local" class="input" id="lockInput" />
           <button class="btn btn-navy" id="saveLockBtn">Save</button>
+          <button class="btn btn-ghost btn-sm" id="lockToFirstBtn" title="Fill in the earliest first-round kickoff">Use first kickoff</button>
         </div>
       </div>
     </div>
@@ -72,12 +120,220 @@
 </div>
 
 <script type="module">
-  import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET } from './app.js';
+  import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET,
+           GAME_DEFS, GAME_BY_KEY, ROUNDS, DEFAULT_TEAMS, DEFAULT_SCHEDULE, logoUrl, participants } from './app.js';
   import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
   let me = null;
   let members = [];   // [{uid, displayName, email, joinedAt, bracket}]
+
+  // ── Bracket setup ────────────────────────────────────────────────────
+  let teams = {};     // seed → {school, name, abbrev, id, record}
+  let sched = {};     // gameKey → {startMs, bowl, espnId}
+  const roundName = Object.fromEntries(ROUNDS.map(r => [r.key, r.name]));
+
+  async function loadSetup() {
+    const [tSnap, gSnap] = await Promise.all([get(ref(db, 'teams')), get(ref(db, 'games'))]);
+    const dbTeams = tSnap.exists() ? tSnap.val() : null;
+    const dbGames = gSnap.exists() ? gSnap.val() : {};
+    teams = {};
+    for (let s = 1; s <= 12; s++) teams[s] = { ...DEFAULT_TEAMS[s], ...(dbTeams?.[s] || {}) };
+    sched = {};
+    for (const def of GAME_DEFS) {
+      const g = dbGames[def.key] || {};
+      sched[def.key] = {
+        startMs: g.startMs || etInputToMs(DEFAULT_SCHEDULE[def.key].et),
+        bowl:    g.bowl    || DEFAULT_SCHEDULE[def.key].bowl,
+        espnId:  g.espnId  || '',
+      };
+    }
+    $('setupSavedPill').innerHTML = dbTeams
+      ? '<span class="pill pill-green">Saved in database</span>'
+      : '<span class="pill pill-gold">Not saved yet</span>';
+    renderTeams();
+    renderGames();
+  }
+
+  function renderTeams() {
+    $('teamsBody').innerHTML = Object.entries(teams).map(([seed, t]) => `
+      <tr>
+        <td class="seed">${seed}</td>
+        <td><img class="logo" id="logo-${seed}" src="${logoUrl(t.id)}" alt="" onerror="this.style.visibility='hidden'" onload="this.style.visibility='visible'" /></td>
+        <td><input class="input" data-seed="${seed}" data-field="name" value="${esc(t.name)}" /></td>
+        <td><input class="input" data-seed="${seed}" data-field="abbrev" value="${esc(t.abbrev)}" style="width:80px" /></td>
+        <td><input class="input" data-seed="${seed}" data-field="record" value="${esc(t.record)}" style="width:80px" /></td>
+        <td><input class="input" data-seed="${seed}" data-field="id" value="${esc(t.id)}" inputmode="numeric" style="width:90px" /></td>
+      </tr>`).join('');
+  }
+
+  $('teamsBody').addEventListener('input', e => {
+    const el = e.target.closest('input[data-seed]');
+    if (!el) return;
+    teams[el.dataset.seed][el.dataset.field] = el.value.trim();
+    if (el.dataset.field === 'id') $(`logo-${el.dataset.seed}`).src = logoUrl(el.value.trim());
+    renderGames();
+  });
+
+  function slotText(slot) {
+    if (slot.seed) return `#${slot.seed} ${teams[slot.seed]?.school || teams[slot.seed]?.name || '?'}`;
+    const src = GAME_BY_KEY[slot.from];
+    if (src.round === 'R1') return `#${src.home.seed}/#${src.away.seed} winner`;
+    return `${(sched[slot.from]?.bowl || slot.from).split(' ·')[0]} winner`;
+  }
+
+  function renderGames() {
+    // keep focus-friendly: only rebuild labels if rows exist
+    const body = $('gamesBody');
+    if (body.children.length === GAME_DEFS.length) {
+      GAME_DEFS.forEach((def, i) => {
+        body.children[i].querySelector('.game-label').innerHTML =
+          `${esc(slotText(def.away))} vs ${esc(slotText(def.home))}<small>${roundName[def.round]}</small>`;
+      });
+      return;
+    }
+    body.innerHTML = GAME_DEFS.map(def => `
+      <tr>
+        <td class="game-label">${esc(slotText(def.away))} vs ${esc(slotText(def.home))}<small>${roundName[def.round]}</small></td>
+        <td><input class="input" data-game="${def.key}" data-field="bowl" value="${esc(sched[def.key].bowl)}" /></td>
+        <td><input class="input" type="datetime-local" data-game="${def.key}" data-field="et" value="${msToEtInput(sched[def.key].startMs)}" /></td>
+      </tr>`).join('');
+  }
+
+  $('gamesBody').addEventListener('input', e => {
+    const el = e.target.closest('input[data-game]');
+    if (!el) return;
+    const s = sched[el.dataset.game];
+    if (el.dataset.field === 'bowl') { s.bowl = el.value; renderGames(); }
+    if (el.dataset.field === 'et')   s.startMs = etInputToMs(el.value);
+  });
+
+  // ── Check against ESPN (runs in your browser — ESPN blocks servers) ──
+  $('espnCheckBtn').addEventListener('click', async () => {
+    const btn = $('espnCheckBtn');
+    btn.disabled = true; btn.textContent = 'Checking…';
+    const msg = $('espnMsg');
+    const lines = [];
+    try {
+      const url = 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&groups=80&limit=300&dates=20261217-20270126';
+      const data = await (await fetch(url)).json();
+      const events = data?.events || [];
+      if (!events.length) throw new Error('ESPN returned no postseason games for those dates.');
+
+      const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const seedFor = team => {
+        if (!team) return null;
+        for (const [seed, t] of Object.entries(teams)) {
+          if (norm(t.school) && norm(t.school) === norm(team.location)) return +seed;
+          if (norm(t.name) === norm(team.displayName)) return +seed;
+        }
+        return null;
+      };
+      const teamChanges = {};
+      const gameChanges = [];
+
+      for (const ev of events) {
+        const comp = ev.competitions?.[0];
+        if (!comp) continue;
+        const cs = comp.competitors || [];
+        const headline = (comp.notes || []).map(n => n.headline || '').join(' ') + ' ' + (ev.name || '');
+        const isCFP = /playoff|national championship/i.test(headline);
+        const seeds = cs.map(c => seedFor(c.team));
+
+        // Team IDs: only trust matches from CFP games or games between two bracket teams
+        if (isCFP || seeds.every(Boolean)) {
+          cs.forEach((c, i) => {
+            const s = seeds[i];
+            if (s && c.team?.id && String(c.team.id) !== String(teams[s].id)) teamChanges[s] = String(c.team.id);
+          });
+        }
+
+        // Which bracket game is this?
+        let key = null;
+        if (seeds.every(Boolean)) {
+          key = GAME_DEFS.find(d => d.round === 'R1' && [d.home.seed, d.away.seed].sort().join() === [...seeds].sort().join())?.key || null;
+        }
+        if (!key && isCFP) {
+          const text = norm(headline + ' ' + (comp.venue?.fullName || ''));
+          key = GAME_DEFS.find(d => d.round !== 'R1' && text.includes(norm(sched[d.key].bowl.split(' ·')[0])))?.key || null;
+          if (!key && /national championship/i.test(headline)) key = 'f';
+        }
+        if (!key) continue;
+
+        const startMs = Date.parse(comp.date || ev.date);
+        const s = sched[key];
+        if (startMs && startMs !== s.startMs) gameChanges.push(`${s.bowl}: kickoff ${formatET(s.startMs)} → ${formatET(startMs)}`);
+        if (startMs) s.startMs = startMs;
+        s.espnId = String(ev.id);
+      }
+
+      for (const [seed, id] of Object.entries(teamChanges)) {
+        lines.push(`#${seed} ${teams[seed].school}: ESPN ID ${teams[seed].id} → ${id}`);
+        teams[seed].id = id;
+      }
+      lines.push(...gameChanges);
+      const found = Object.values(sched).filter(s => s.espnId).length;
+      lines.unshift(`Matched ${found} of 11 games on ESPN.`);
+      if (lines.length === 1) lines.push('Everything already matched ESPN. ✅');
+      lines.push('Nothing is saved until you tap “Save bracket”.');
+      msg.textContent = lines.join('\n');
+      msg.className = 'msg info show';
+      $('gamesBody').innerHTML = '';
+      renderTeams(); renderGames();
+    } catch (e) {
+      console.error(e);
+      msg.textContent = `Couldn't check ESPN: ${e.message}\nThe pre-filled values are still fine to save. You can check again later.`;
+      msg.className = 'msg warn show';
+    } finally {
+      btn.disabled = false; btn.textContent = '🔄 Check against ESPN';
+    }
+  });
+
+  // ── Save bracket ─────────────────────────────────────────────────────
+  $('saveBracketBtn').addEventListener('click', async () => {
+    for (const [seed, t] of Object.entries(teams)) {
+      if (!t.name || !t.id) { toast(`Seed #${seed} needs a name and an ESPN ID.`, 'error'); return; }
+    }
+    for (const def of GAME_DEFS) {
+      if (!sched[def.key].startMs) { toast(`Every game needs a kickoff time (${sched[def.key].bowl}).`, 'error'); return; }
+    }
+    const updates = {};
+    for (const [seed, t] of Object.entries(teams)) {
+      updates[`teams/${seed}`] = {
+        school: t.school || t.name, name: t.name, abbrev: t.abbrev || t.school || t.name,
+        id: String(t.id), record: t.record || '',
+      };
+    }
+    const teamsForSlots = Object.fromEntries(Object.entries(updates).map(([k, v]) => [k.split('/')[1], v]));
+    for (const def of GAME_DEFS) {
+      const s = sched[def.key];
+      updates[`games/${def.key}/round`]   = def.round;
+      updates[`games/${def.key}/bowl`]    = s.bowl || '';
+      updates[`games/${def.key}/startMs`] = s.startMs;
+      if (s.espnId) updates[`games/${def.key}/espnId`] = s.espnId;
+      // Fill in the teams we already know (seeded slots). Later-round teams
+      // get filled in automatically as results come in.
+      if (def.home.seed) updates[`games/${def.key}/homeId`] = slotTeamFromSeed(def.home.seed);
+      if (def.away.seed) updates[`games/${def.key}/awayId`] = slotTeamFromSeed(def.away.seed);
+    }
+    function slotTeamFromSeed(seed) { return String(teamsForSlots[seed].id); }
+
+    try {
+      await update(ref(db), updates);
+      $('setupSavedPill').innerHTML = '<span class="pill pill-green">Saved in database</span>';
+      toast('✅ Bracket saved');
+    } catch (e) {
+      console.error(e);
+      toast('Save failed: ' + e.message, 'error');
+    }
+  });
+
+  $('lockToFirstBtn').addEventListener('click', () => {
+    const first = Math.min(...GAME_DEFS.filter(d => d.round === 'R1').map(d => sched[d.key].startMs).filter(Boolean));
+    if (!isFinite(first)) { toast('No first-round kickoff times yet.', 'error'); return; }
+    $('lockInput').value = msToEtInput(first);
+    toast(`Filled in ${formatET(first)} — tap Save to apply.`);
+  });
 
   // ── Lock time ────────────────────────────────────────────────────────
   function renderLockStatus(lockTime) {
@@ -217,7 +473,7 @@
     me = user;
     initNav({ activePage: 'admin.html', isAdmin, userName: member.displayName || user.email });
     try {
-      await Promise.all([loadLock(), loadMembers()]);
+      await Promise.all([loadSetup(), loadLock(), loadMembers()]);
     } catch (e) {
       console.error(e);
       $('membersList').innerHTML = `<div class="state-box">Could not load: ${esc(e.message)}<br>Have you published the database rules?</div>`;
