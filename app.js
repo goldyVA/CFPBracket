@@ -246,7 +246,7 @@ export function initNav({ activePage, isAdmin = false, userName = '' }) {
   const nav = document.getElementById('mainNav');
   if (!nav) return;
   const pages = [...PAGES];
-  if (isAdmin) pages.push({ href: 'admin.html', label: 'Admin', icon: '⚙️' });
+  if (isAdmin) pages.push({ href: 'admin.html', label: 'Admin', icon: '⚙️', badge: 'admin' });
 
   nav.innerHTML = `
     <div class="nav-inner">
@@ -341,6 +341,12 @@ export async function refreshNavBadges() {
         return g.homeId && g.awayId && g.startMs && now < g.startMs && !g.winnerId && !hasPick;
       }).length + (titleGuessOpen(games.f, now) && !tSnap.exists() ? 1 : 0),
     };
+    // Admin: members who joined since you last opened the Admin page
+    if (isAdminUser(auth.currentUser)) {
+      const [mSnap, seenSnap] = await Promise.all([get(ref(db, 'members')), get(ref(db, 'settings/adminSeenAt'))]);
+      const seenAt = seenSnap.exists() ? seenSnap.val() : 0;
+      counts.admin = seenAt ? Object.values(mSnap.exists() ? mSnap.val() : {}).filter(m => (m.joinedAt || 0) > seenAt).length : 0;
+    }
     for (const [k, n] of Object.entries(counts)) {
       if (pageSetBadges.has(k)) continue;     // the page itself has fresher numbers
       badgeCounts[k] = n;
