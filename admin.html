@@ -44,6 +44,11 @@
     .paid-btn.yes { background: #EFF6F2; color: #1D6A3E; border-color: #B8DFCA; }
     .paid-btn.no  { background: #FDF0EF; color: var(--red); border-color: #F0C4C0; }
     .paid-btn:disabled { opacity: .5; cursor: wait; }
+    .new-banner { display: flex; gap: 12px; align-items: flex-start; background: #EEF2F8; border: 1.5px solid #C0CEDF; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 12px; font-size: 14px; line-height: 1.45; }
+    .new-banner .ic { font-size: 22px; line-height: 1; }
+    .new-banner strong { color: var(--navy); }
+    .member-row.is-new { background: #F5F8FF; box-shadow: inset 4px 0 0 var(--navy); }
+    .pill-new { background: var(--navy); color: var(--white); }
     .count-chip { font-size: 13px; color: var(--ink-faint); font-family: 'DM Sans', sans-serif; }
 
     /* Read-only tables */
@@ -101,6 +106,8 @@
         <button class="btn btn-ghost btn-sm" id="copyUnpaidBtn">📋 Emails: not paid</button>
       </div>
     </div>
+
+    <div class="new-banner" id="newBanner" style="display:none"></div>
 
     <div class="reg-card" id="regCard">
       <div class="reg-info">
@@ -173,13 +180,14 @@
 
 <script type="module">
   import { db, requireMember, initNav, esc, toast, etInputToMs, msToEtInput, formatET,
-           GAME_DEFS, logoUrl, teamsById, gameState, syncResultsFromEspn, isBracketRound } from './app.js?v=20261210h';
+           GAME_DEFS, logoUrl, teamsById, gameState, syncResultsFromEspn, isBracketRound, setNavBadge } from './app.js?v=20261211a';
   import { ref, get, set, update, remove } from 'https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js';
 
   const $ = id => document.getElementById(id);
   let me = null;
   let members = [];
   let games = {}, teams = {}, byId = {};
+  let seenAt = null;   // when you last opened this page (members who joined after are "new")
 
   // ── Sign-up switch ───────────────────────────────────────────────────
   function paintReg(open) {
@@ -231,11 +239,18 @@
     if (mSnap.exists()) mSnap.forEach(c => {
       members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', paid: priv[c.key]?.paid === true, bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });
     });
-    members.sort((a, b) => (b.uid === me.uid) - (a.uid === me.uid) || lastName(a.displayName).localeCompare(lastName(b.displayName)));
+    members.forEach(m => { m.isNew = !!seenAt && (m.joinedAt || 0) > seenAt && m.uid !== me.uid; });
+    members.sort((a, b) => (b.uid === me.uid) - (a.uid === me.uid) || (b.isNew - a.isNew) || (b.isNew && a.isNew ? (b.joinedAt || 0) - (a.joinedAt || 0) : 0) || lastName(a.displayName).localeCompare(lastName(b.displayName)));
     renderMembers();
   }
 
   function renderMembers() {
+    const fresh = members.filter(m => m.isNew);
+    const nb = $('newBanner');
+    if (fresh.length) {
+      nb.innerHTML = `<span class="ic">🆕</span><div><strong>${fresh.length} new member${fresh.length > 1 ? 's' : ''} since you last looked</strong> (${esc(new Date(seenAt).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}):<br>${fresh.map(m => esc(m.displayName)).join(', ')}</div>`;
+      nb.style.display = 'flex';
+    } else nb.style.display = 'none';
     const done = members.filter(bracketDone).length;
     const paid = members.filter(m => m.paid).length;
     $('memberCount').textContent = `(${members.length} · ${done} bracket${done === 1 ? '' : 's'} complete · ${paid} paid)`;
@@ -249,10 +264,10 @@
         : '<span class="pill pill-grey">No bracket</span>';
       const isMe = m.uid === me.uid;
       return `
-        <div class="member-row">
+        <div class="member-row${m.isNew ? ' is-new' : ''}">
           <div class="avatar${isMe ? ' admin' : ''}">${esc(initials(m.displayName))}</div>
           <div class="member-info">
-            <div class="member-name">${esc(m.displayName)}${isMe ? ' <span class="pill pill-navy">Admin</span>' : ''}</div>
+            <div class="member-name">${esc(m.displayName)}${isMe ? ' <span class="pill pill-navy">Admin</span>' : ''}${m.isNew ? ' <span class="pill pill-new">🆕 New</span>' : ''}</div>
             <div class="member-email">${esc(m.email)}${m.authProvider === 'google' ? ' · Google' : ''}</div>
           </div>
           <div class="member-meta">Joined ${m.joinedAt ? new Date(m.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</div>
@@ -421,7 +436,12 @@
     me = user;
     initNav({ activePage: 'admin.html', isAdmin, userName: member.displayName || user.email });
     try {
+      const seenSnap = await get(ref(db, 'settings/adminSeenAt'));
+      seenAt = seenSnap.exists() ? seenSnap.val() : null;
       await Promise.all([loadReg(), loadMembers(), loadLock(), loadGamesTeams()]);
+      // Remember this visit: anyone who joins after now is "new" next time.
+      // (New badges stay visible on this page until you leave it.)
+      set(ref(db, 'settings/adminSeenAt'), Date.now()).then(() => setNavBadge('admin', 0)).catch(e => console.warn(e));
       runSync({ quiet: true });
     } catch (e) {
       console.error(e);
