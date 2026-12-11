@@ -86,6 +86,10 @@
     .welcome h2 { font-family: 'DM Serif Display', serif; font-weight: 400; font-size: 32px; color: var(--navy); margin-bottom: 10px; }
     .welcome > p { font-size: 16px; color: var(--ink-light); max-width: 460px; line-height: 1.6; margin-bottom: 18px; }
     .lock-banner { display: inline-flex; align-items: center; gap: 8px; background: #FEF9EE; border: 1.5px solid #F5DFA0; color: #7A5A10; border-radius: 100px; padding: 8px 16px; font-size: 14px; font-weight: 600; margin-bottom: 28px; }
+    .status-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 28px; }
+    .status-row .lock-banner { margin-bottom: 0; }
+    .lock-banner.paid   { background: #EFF8F2; border-color: #A8D5B5; color: #155724; }
+    .lock-banner.unpaid { background: #FDF0EF; border-color: #F0C4C0; color: var(--red); }
     .lock-banner.locked { background: var(--cream-dark); border-color: var(--cream-dark); color: var(--ink-light); }
     .welcome-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; max-width: 760px; width: 100%; }
     .welcome-card { background: var(--white); border: 1.5px solid var(--cream-dark); border-radius: var(--radius); padding: 22px 16px; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: border-color .15s, box-shadow .15s, transform .15s; }
@@ -199,7 +203,10 @@
   <div class="welcome-icon">🏆</div>
   <h2 id="welcomeHeading">Welcome!</h2>
   <p id="welcomeText">You're in. Fill out your whole bracket before the first kickoff — it locks automatically.</p>
-  <div class="lock-banner" id="lockBanner" style="display:none"></div>
+  <div class="status-row">
+    <div class="lock-banner" id="lockBanner" style="display:none"></div>
+    <div class="lock-banner" id="paidBanner" style="display:none"></div>
+  </div>
 
   <div class="welcome-cards" id="welcomeCards">
     <a href="bracket.html" class="welcome-card">
@@ -406,6 +413,15 @@
 
       const first = (member.displayName || '').split(' ')[0] || 'friend';
       $('welcomeHeading').textContent = `Welcome, ${first}!`;
+
+      // Your own paid status (only you and the admin can read it)
+      get(ref(db, `private/${user.uid}/paid`)).then(p => {
+        const paid = p.exists() && p.val() === true;
+        const pb = $('paidBanner');
+        pb.className = `lock-banner ${paid ? 'paid' : 'unpaid'}`;
+        pb.textContent = paid ? '✅ Entry paid — thank you!' : '💰 Entry not paid yet';
+        pb.style.display = '';
+      }).catch(() => {});
 
       // Lock time banner
       const lockSnap = await get(ref(db, 'settings/lockTime'));
