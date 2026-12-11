@@ -40,6 +40,10 @@
     .member-email { font-size: 12px; color: var(--ink-faint); margin-top: 2px; word-break: break-all; }
     .member-meta  { font-size: 12px; color: var(--ink-faint); }
     .row-actions  { display: flex; gap: 6px; }
+    .paid-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 6px; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; border: 1.5px solid; white-space: nowrap; transition: all .15s; }
+    .paid-btn.yes { background: #EFF6F2; color: #1D6A3E; border-color: #B8DFCA; }
+    .paid-btn.no  { background: #FDF0EF; color: var(--red); border-color: #F0C4C0; }
+    .paid-btn:disabled { opacity: .5; cursor: wait; }
     .count-chip { font-size: 13px; color: var(--ink-faint); font-family: 'DM Sans', sans-serif; }
 
     /* Read-only tables */
@@ -94,6 +98,7 @@
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn btn-ghost btn-sm" id="copyEmailsBtn">📋 Copy all emails</button>
         <button class="btn btn-ghost btn-sm" id="copyIncompleteBtn">📋 Emails: bracket not done</button>
+        <button class="btn btn-ghost btn-sm" id="copyUnpaidBtn">📋 Emails: not paid</button>
       </div>
     </div>
 
@@ -224,7 +229,7 @@
     });
     members = [];
     if (mSnap.exists()) mSnap.forEach(c => {
-      members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });
+      members.push({ uid: c.key, ...c.val(), email: priv[c.key]?.email || '', paid: priv[c.key]?.paid === true, bracket: brk[c.key] || null, rp: rpCount[c.key] || 0 });
     });
     members.sort((a, b) => (b.uid === me.uid) - (a.uid === me.uid) || lastName(a.displayName).localeCompare(lastName(b.displayName)));
     renderMembers();
@@ -232,7 +237,8 @@
 
   function renderMembers() {
     const done = members.filter(bracketDone).length;
-    $('memberCount').textContent = `(${members.length} · ${done} bracket${done === 1 ? '' : 's'} complete)`;
+    const paid = members.filter(m => m.paid).length;
+    $('memberCount').textContent = `(${members.length} · ${done} bracket${done === 1 ? '' : 's'} complete · ${paid} paid)`;
     const list = $('membersList');
     if (!members.length) { list.innerHTML = '<div class="state-box">No members yet.</div>'; return; }
     list.innerHTML = members.map(m => {
@@ -252,6 +258,7 @@
           <div class="member-meta">Joined ${m.joinedAt ? new Date(m.joinedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}</div>
           ${status}
           <span class="pill pill-grey" title="Round picks made">🎯 ${m.rp}/11</span>
+          <button class="paid-btn ${m.paid ? 'yes' : 'no'}" data-act="paid" data-uid="${m.uid}" title="Tap to switch">${m.paid ? '✅ Paid' : '❌ Not paid'}</button>
           <div class="row-actions">
             <button class="btn btn-ghost btn-sm" data-act="rename" data-uid="${m.uid}">Rename</button>
             ${isMe ? '' : `<button class="btn btn-danger btn-sm" data-act="remove" data-uid="${m.uid}">Remove</button>`}
@@ -265,6 +272,16 @@
     if (!btn) return;
     const m = members.find(x => x.uid === btn.dataset.uid);
     if (!m) return;
+    if (btn.dataset.act === 'paid') {
+      const val = !m.paid;
+      btn.disabled = true;
+      try {
+        await update(ref(db, `private/${m.uid}`), { paid: val });
+        m.paid = val; renderMembers();
+        toast(val ? `✅ ${m.displayName} marked paid` : `${m.displayName} marked not paid`);
+      } catch (err) { console.error(err); btn.disabled = false; toast('Could not update paid status.', 'error'); }
+      return;
+    }
     if (btn.dataset.act === 'rename') {
       const name = prompt('New display name:', m.displayName || '');
       if (name == null) return;
@@ -299,6 +316,12 @@
     const list = members.filter(m => m.email && !bracketDone(m));
     if (!list.length) { toast('Everyone has a complete bracket! 🎉'); return; }
     copyText(list.map(m => m.email).join('\r\n'), list.length, `email${list.length > 1 ? 's' : ''} (bracket not done)`);
+  });
+
+  $('copyUnpaidBtn').addEventListener('click', () => {
+    const list = members.filter(m => m.email && !m.paid);
+    if (!list.length) { toast('Everyone has paid! 💰'); return; }
+    copyText(list.map(m => m.email).join('\r\n'), list.length, `email${list.length > 1 ? 's' : ''} (not paid)`);
   });
 
   // ── Lock time ────────────────────────────────────────────────────────
